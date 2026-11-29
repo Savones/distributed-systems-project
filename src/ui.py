@@ -25,6 +25,8 @@ class GameUI():
 
         self.player_x = SCREEN_WIDTH // 2
         self.player_y = SCREEN_HEIGHT // 2
+        self.title_font = pygame.font.Font(None, 80)
+        self.text_font = pygame.font.Font(None, 32)
 
         self.running = True
 
@@ -32,16 +34,28 @@ class GameUI():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
+                return
+
+            own_player = peer.game.state["players"].get(str(peer.peer_id))
+
+            if own_player is None or own_player["state"] != "playing":
+                continue
 
             if event.type == pygame.MOUSEMOTION:
                 x, y = event.pos
                 await self.motion(peer, x, y)
 
-            if event.type == pygame.KEYDOWN:
+            elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_SPACE:
                     await peer.submit_shoot_input()
 
     def draw(self, peer):
+        own_player = peer.game.state["players"].get(str(peer.peer_id))
+
+        if own_player is not None and own_player["state"] == "dead":
+            self.draw_game_over()
+            return
+
         self.screen.fill(ICE_COLOR)
 
         for peer_id, player in peer.game.state["players"].items():
@@ -90,6 +104,29 @@ class GameUI():
             pygame.draw.circle(
                 self.screen, (SNOWBALL_COLOR), position, SNOWBALL_RADIUS, width=1
             )
+
+        pygame.display.flip()
+
+    def draw_game_over(self):
+        self.screen.fill(ICE_COLOR)
+
+        title = self.title_font.render(
+            "Game Over", True, (0, 0, 0)
+        )
+        subtitle = self.text_font.render(
+            "The other players are still playing.", True, (0, 0, 0)
+        )
+
+        center_x, center_y = self.screen.get_rect().center
+
+        self.screen.blit(
+            title,
+            title.get_rect(center=(center_x, center_y - 40)),
+        )
+        self.screen.blit(
+            subtitle,
+            subtitle.get_rect(center=(center_x, center_y + 40)),
+        )
 
         pygame.display.flip()
 

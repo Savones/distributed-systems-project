@@ -126,6 +126,8 @@ class Game:
 
                     if distance_squared <= hit_distance ** 2:
                         player["hit_flash"] = HIT_FLASH_DURATION
+                        player["hearts"] = 0
+                        player["state"] = "dead"
                         removed = True
                         break
 
