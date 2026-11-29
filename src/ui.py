@@ -47,7 +47,7 @@ class GameUI():
 
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_SPACE:
-                    await peer.submit_shoot_input()
+                    await peer.submit_input({"type": "shoot"})
 
     def draw(self, peer):
         own_player = peer.game.state["players"].get(str(peer.peer_id))
@@ -132,7 +132,7 @@ class GameUI():
 
     async def motion(self, peer, x, y):
 
-        await peer.submit_player_input(peer.peer_id, x, y)
+        await peer.submit_input({"x": x, "y": y, "type": "move"})
 
     async def run(self, peer):
         while self.running:

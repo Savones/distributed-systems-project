@@ -68,21 +68,7 @@ class Peer:
 
         print("-" * 60, flush=True)
 
-    async def submit_player_input(self, peer_id, x, y):
-        player_input = {"x": x, "y": y}
-
-        if self.role == "leader":
-            await self.handle_player_input(self.peer_id, player_input)
-
-        elif self.leader is not None:
-            await self.leader.send(json.dumps({
-                "action": "input",
-                "input": player_input,
-            }))
-
-    async def submit_shoot_input(self):
-        player_input = {"type": "shoot"}
-
+    async def submit_input(self, player_input):
         if self.role == "leader":
             await self.handle_player_input(self.peer_id, player_input)
 
