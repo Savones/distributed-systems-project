@@ -21,13 +21,8 @@ class GameUI():
     def __init__(self):
         pygame.init()
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-        self.clock = pygame.time.Clock()
-
-        self.player_x = SCREEN_WIDTH // 2
-        self.player_y = SCREEN_HEIGHT // 2
         self.title_font = pygame.font.Font(None, 80)
         self.text_font = pygame.font.Font(None, 32)
-
         self.running = True
 
     async def events(self, peer):
@@ -99,10 +94,10 @@ class GameUI():
             position = (round(ball["x"]), round(ball["y"]))
 
             pygame.draw.circle(
-                self.screen, (255, 255, 255), position, SNOWBALL_RADIUS
+                self.screen, (SNOWBALL_COLOR), position, SNOWBALL_RADIUS
             )
             pygame.draw.circle(
-                self.screen, (SNOWBALL_COLOR), position, SNOWBALL_RADIUS, width=1
+                self.screen, (0, 0, 0), position, SNOWBALL_RADIUS, width=1
             )
 
         pygame.display.flip()
