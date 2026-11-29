@@ -78,11 +78,13 @@ class GameUI():
             pygame.draw.polygon(self.screen, BEAK_COLOR, rotated_points)
 
         for ball in peer.game.state["snowballs"]:
+            position = (round(ball["x"]), round(ball["y"]))
+
             pygame.draw.circle(
-                self.screen,
-                SNOWBALL_COLOR,
-                (round(ball["x"]), round(ball["y"])),
-                SNOWBALL_RADIUS,
+                self.screen, (255, 255, 255), position, SNOWBALL_RADIUS
+            )
+            pygame.draw.circle(
+                self.screen, (SNOWBALL_COLOR), position, SNOWBALL_RADIUS, width=1
             )
 
         pygame.display.flip()
