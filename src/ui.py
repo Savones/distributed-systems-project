@@ -11,7 +11,8 @@ from variables import (
     BEAK_SIZE,
     PLAYER_RADIUS,
     SNOWBALL_RADIUS,
-    SNOWBALL_COLOR
+    SNOWBALL_COLOR,
+    HIT_FLASH_COLOR,
 )
 
 
@@ -48,6 +49,9 @@ class GameUI():
                 continue
 
             color = PLAYER_COLORS[(int(peer_id) - 1) % len(PLAYER_COLORS)]
+
+            if player["hit_flash"] > 0:
+                color = HIT_FLASH_COLOR
 
             pygame.draw.circle(
                 self.screen,

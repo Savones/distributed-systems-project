@@ -1,6 +1,6 @@
 import math
 
-from variables import SCREEN_WIDTH, SCREEN_HEIGHT, PLAYER_RADIUS, PLAYER_SPEED, BEAK_ROTATION_SPEED, BEAK_SIZE, SNOWBALL_RADIUS, SNOWBALL_SPEED
+from variables import SCREEN_WIDTH, SCREEN_HEIGHT, PLAYER_RADIUS, PLAYER_SPEED, BEAK_ROTATION_SPEED, BEAK_SIZE, SNOWBALL_RADIUS, SNOWBALL_SPEED, HIT_FLASH_DURATION
 
 
 class Game:
@@ -21,6 +21,7 @@ class Game:
             "hearts": 3,
             "score": 0,
             "state": "playing",
+            "hit_flash": 0.0,
         }
 
     def process_input(self, peer_id, player_input):
@@ -90,7 +91,6 @@ class Game:
         for ball in self.state["snowballs"]:
             movement = SNOWBALL_SPEED * dt
 
-            # Small steps help prevent jumping through a player.
             steps = max(1, math.ceil(movement / SNOWBALL_RADIUS))
             step_distance = movement / steps
             removed = False
@@ -125,6 +125,7 @@ class Game:
                     hit_distance = PLAYER_RADIUS + SNOWBALL_RADIUS
 
                     if distance_squared <= hit_distance ** 2:
+                        player["hit_flash"] = HIT_FLASH_DURATION
                         removed = True
                         break
 
@@ -137,6 +138,9 @@ class Game:
         self.state["snowballs"] = remaining
 
     def update(self, dt):
+        for player in self.state["players"].values():
+            player["hit_flash"] = max(0.0, player["hit_flash"] - dt)
+
         self.update_snowballs(dt)
 
         for peer_id, player in self.state["players"].items():
