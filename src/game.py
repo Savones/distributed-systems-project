@@ -24,6 +24,16 @@ class Game:
             "hit_flash": 0.0,
         }
 
+    def remove_player(self, peer_id):
+        player_id = str(peer_id)
+
+        self.state["players"].pop(player_id, None)
+
+        self.state["snowballs"] = [
+            ball for ball in self.state["snowballs"]
+            if ball["owner_id"] != player_id
+        ]
+
     def process_input(self, peer_id, player_input):
         if player_input.get("type") == "shoot":
             self.shoot(peer_id)

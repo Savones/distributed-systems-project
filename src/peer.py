@@ -4,6 +4,7 @@ import json
 
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
+from websockets.exceptions import ConnectionClosed
 
 from game import Game
 from ui import GameUI
@@ -78,38 +79,49 @@ class Peer:
                 "input": player_input,
             }))
 
-    async def receive_messages(self, websocket):
-        sender_id = None
+    async def receive_messages(self, websocket, peer_id=None):
+        sender_id = peer_id
 
-        async for message in websocket:
-            data = json.loads(message)
+        try:
+            async for message in websocket:
+                data = json.loads(message)
 
-            if data["action"] == "hello":
-                sender_id = data["peer_id"]
-                self.connections[sender_id] = websocket
-                self.log(f"Received hello from peer {sender_id}")
+                if data["action"] == "hello":
+                    sender_id = data["peer_id"]
+                    self.connections[sender_id] = websocket
+                    self.log(f"Received hello from peer {sender_id}")
 
-                if self.role == "leader":
-                    self.game.add_player(sender_id)
-                    self.log(f"Added player {sender_id} to the game")
+                    if self.role == "leader":
+                        self.game.add_player(sender_id)
+                        self.log(f"Added player {sender_id} to the game")
 
-            elif data["action"] == "input":
-                if self.role == "leader" and sender_id is not None:
-                    await self.handle_player_input(
-                        sender_id, data["input"]
-                    )
+                elif data["action"] == "input":
+                    if self.role == "leader" and sender_id is not None:
+                        await self.handle_player_input(
+                            sender_id, data["input"]
+                        )
 
-            elif data["action"] == "update":
-                # This makes sure the update is from leader and not from another peer
-                if self.role == "follower" and websocket is self.leader:
-                    incoming_state = data["game_state"]
+                elif data["action"] == "update":
+                    if self.role == "follower" and websocket is self.leader:
+                        incoming_state = data["game_state"]
 
-                    # This makes sure that out of order updates are ignored
-                    if (
-                        incoming_state["sequence_number"]
-                        > self.game.state["sequence_number"]
-                    ):
-                        self.game.state = incoming_state
+                        if (
+                            incoming_state["sequence_number"]
+                            > self.game.state["sequence_number"]
+                        ):
+                            self.game.state = incoming_state
+
+                elif data["action"] == "leave":
+                    break
+
+        except ConnectionClosed:
+            pass
+
+        finally:
+            if sender_id is not None:
+                self.remove_peer(sender_id, websocket)
+
+            await websocket.close()
 
     async def handle_player_input(self, peer_id, player_input):
         if self.role != "leader":
@@ -123,8 +135,11 @@ class Peer:
             "game_state": self.game.state,
         })
 
-        for websocket in list(self.connections.values()):
-            await websocket.send(message)
+        for peer_id, websocket in list(self.connections.items()):
+            try:
+                await websocket.send(message)
+            except ConnectionClosed:
+                self.remove_peer(peer_id, websocket)
 
     async def connect_to_peer(self, peer):
         address = f"ws://{peer['host']}:{peer['port']}"
@@ -143,7 +158,47 @@ class Peer:
             if peer["role"] == "leader":
                 self.leader = websocket
 
-            await self.receive_messages(websocket)
+            await self.receive_messages(websocket, peer["peer_id"])
+
+    def remove_peer(self, peer_id, websocket):
+        if self.connections.get(peer_id) is not websocket:
+            return
+
+        self.connections.pop(peer_id, None)
+        self.peers = [
+            peer for peer in self.peers
+            if peer["peer_id"] != peer_id
+        ]
+
+        if self.role == "leader":
+            self.game.remove_player(peer_id)
+
+        if websocket is self.leader:
+            self.leader = None
+            self.log("Leader disconnected; leader election is not implemented yet")
+
+        self.log(f"Removed peer {peer_id}")
+
+    async def leave_room(self, server_websocket):
+        self.status = "disconnected"
+        message = json.dumps({"action": "leave"})
+
+        sockets = [
+            *list(self.connections.values()),
+            server_websocket,
+        ]
+
+        for websocket in sockets:
+            try:
+                await websocket.send(message)
+            except ConnectionClosed:
+                pass
+
+        for websocket in sockets:
+            await websocket.close()
+
+        self.connections.clear()
+        self.log("Left the room")
 
     async def game_loop(self):
         loop = asyncio.get_running_loop()
@@ -193,18 +248,32 @@ class Peer:
                     self.log(f"Added player {self.peer_id} to the game")
                     self.print_game_state()
 
-                tasks = [
-                    self.receive_messages(websocket),
-                    self.ui.run(self),
+                network_tasks = [
+                    asyncio.create_task(self.receive_messages(websocket))
                 ]
 
                 if self.role == "leader":
-                    tasks.append(self.game_loop())
+                    network_tasks.append(
+                        asyncio.create_task(self.game_loop())
+                    )
 
                 for peer in self.peers:
-                    tasks.append(self.connect_to_peer(peer))
+                    network_tasks.append(
+                        asyncio.create_task(self.connect_to_peer(peer))
+                    )
 
-                await asyncio.gather(*tasks)
+                try:
+                    # Returns when the player closes the Pygame window.
+                    await self.ui.run(self)
+
+                finally:
+                    # Stop outgoing connection attempts and the simulation first.
+                    for task in network_tasks:
+                        task.cancel()
+
+                    await asyncio.gather(*network_tasks, return_exceptions=True)
+
+                    await self.leave_room(websocket)
 
 
 if __name__ == "__main__":
