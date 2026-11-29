@@ -9,17 +9,31 @@ class MatchmakingServer:
         self.host = host
         self.port = port
         self.rooms = {}
+        self.peer_connections = {}
         self.room_id = 1
         self.next_peer_id = 1
 
     async def handle_connection(self, websocket):
-        async for message in websocket:
-            data = json.loads(message)
-            print("Received:", data)
+        peer_id = None
 
-            if data["action"] == "connect":
-                response = self.join_room(data["host"], data["port"])
-                await websocket.send(json.dumps(response))
+        try:
+            async for message in websocket:
+                data = json.loads(message)
+
+                if data["action"] == "connect":
+                    response = self.join_room(data["host"], data["port"])
+                    peer_id = response["peer_id"]
+                    self.peer_connections[peer_id] = websocket
+
+                    await websocket.send(json.dumps(response))
+
+                elif data["action"] == "leave":
+                    break
+
+        finally:
+            if peer_id is not None:
+                self.remove_peer(peer_id)
+                self.peer_connections.pop(peer_id, None)
 
     def join_room(self, host, port):
         if self.room_id not in self.rooms:
@@ -45,6 +59,18 @@ class MatchmakingServer:
             "peer_id": peer["peer_id"],
             "peers": existing_peers,
         }
+
+    def remove_peer(self, peer_id):
+        for room_id, peers in list(self.rooms.items()):
+            self.rooms[room_id] = [
+                peer for peer in peers
+                if peer["peer_id"] != peer_id
+            ]
+
+            if not self.rooms[room_id]:
+                del self.rooms[room_id]
+
+        print(f"Removed peer {peer_id}")
 
     async def run(self):
         async with serve(
