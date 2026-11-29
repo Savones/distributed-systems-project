@@ -116,10 +116,21 @@ class Peer:
                     )
 
             elif data["action"] == "update":
-                if self.role == "follower":
-                    self.game.state = data["game_state"]
+                # This makes sure the update is from leader and not from another peer
+                if self.role == "follower" and websocket is self.leader:
+                    incoming_state = data["game_state"]
+
+                    # This makes sure that out of order updates are ignored
+                    if (
+                        incoming_state["sequence_number"]
+                        > self.game.state["sequence_number"]
+                    ):
+                        self.game.state = incoming_state
 
     async def handle_player_input(self, peer_id, player_input):
+        if self.role != "leader":
+            return
+
         self.game.process_input(peer_id, player_input)
 
     async def broadcast_game_state(self):
