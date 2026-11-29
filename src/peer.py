@@ -106,8 +106,6 @@ class Peer:
                 if self.role == "leader":
                     self.game.add_player(sender_id)
                     self.log(f"Added player {sender_id} to the game")
-                    self.game.state["sequence_number"] += 1
-                    await self.broadcast_game_state()
 
             elif data["action"] == "input":
                 if self.role == "leader" and sender_id is not None:
