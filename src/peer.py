@@ -8,6 +8,7 @@ from websockets.exceptions import ConnectionClosed
 
 from game import Game
 from ui import GameUI
+from election import BullyElection
 
 from variables import GAME_TICK_RATE
 
@@ -22,7 +23,9 @@ class Peer:
         self.peer_id = None
         self.room_id = None
         self.role = None
+
         self.leader = None  # WebSocket connection to the leader
+        self.election = None
 
         self.ui = GameUI()
         self.game = Game()
@@ -112,6 +115,13 @@ class Peer:
                         ):
                             self.game.state = incoming_state
 
+                elif data["action"] in (
+                    "ELECTION",
+                    "OK",
+                        "COORDINATOR"):
+
+                    await self.election.handle_message(data)
+
                 elif data["action"] == "leave":
                     break
 
@@ -158,6 +168,9 @@ class Peer:
 
             if peer["role"] == "leader":
                 self.leader = websocket
+                self.leader_id = int(peer["peer_id"])
+
+                self.election.leader_id = self.leader_id
 
             await self.receive_messages(websocket, peer["peer_id"])
 
@@ -173,6 +186,16 @@ class Peer:
 
         if self.role == "leader":
             self.game.remove_player(peer_id)
+
+        if peer_id == self.leader_id:
+
+            self.leader = None
+            self.leader_id = None
+
+            self.log("Leader disconnected!")
+
+            asyncio.create_task(
+                self.election.start_election())
 
         if websocket is self.leader:
             self.leader = None
@@ -205,7 +228,7 @@ class Peer:
         loop = asyncio.get_running_loop()
         previous_time = loop.time()
 
-        while self.role == "leader":
+        while True:
             await asyncio.sleep(1 / GAME_TICK_RATE)
 
             current_time = loop.time()
@@ -213,9 +236,11 @@ class Peer:
             dt = min(current_time - previous_time, 0.1)
             previous_time = current_time
 
-            self.game.update(dt)
-            self.game.state["sequence_number"] += 1
-            await self.broadcast_game_state()
+            # Only the current leader updates the game.
+            if self.role == "leader":
+                self.game.update(dt)
+                self.game.state["sequence_number"] += 1
+                await self.broadcast_game_state()
 
     async def run(self):
         async with serve(self.receive_messages, self.host, self.port):
@@ -233,7 +258,7 @@ class Peer:
 
                 response = json.loads(await websocket.recv())
 
-                self.peer_id = response["peer_id"]
+                self.peer_id = int(response["peer_id"])
                 self.room_id = response["room_id"]
                 self.role = response["role"]
                 self.peers = response["peers"]
@@ -244,37 +269,88 @@ class Peer:
                     f"at {self.host}:{self.port}"
                 )
 
+                # Set the initial leader ID.
+                self.leader_id = (
+                    self.peer_id if self.role == "leader" else None
+                )
+
+                # Initialize the Bully Election algorithm.
+                self.election = BullyElection(
+                    peer_id=self.peer_id,
+                    connections=self.connections,
+                    send_message=self.send_to_peer,
+                    become_leader=self.on_become_leader
+                )
+
+                self.election.leader_id = self.leader_id
+
+                # Add this peer to the game if it starts as leader.
                 if self.role == "leader":
                     self.game.add_player(self.peer_id)
                     self.log(f"Added player {self.peer_id} to the game")
                     self.print_game_state()
 
+                # Start networking.
                 network_tasks = [
-                    asyncio.create_task(self.receive_messages(websocket))
+                    asyncio.create_task(
+                        self.receive_messages(websocket)
+                    )
                 ]
 
-                if self.role == "leader":
-                    network_tasks.append(
-                        asyncio.create_task(self.game_loop())
-                    )
-
+                # Connect to the other peers.
                 for peer in self.peers:
                     network_tasks.append(
-                        asyncio.create_task(self.connect_to_peer(peer))
+                        asyncio.create_task(
+                            self.connect_to_peer(peer)
+                        )
                     )
 
+                # Start the game loop on every peer.
+                # Only the current leader should update the game.
+                network_tasks.append(
+                    asyncio.create_task(self.game_loop())
+                )
+
                 try:
-                    # Returns when the player closes the Pygame window.
+                    # Run the Pygame interface.
                     await self.ui.run(self)
 
                 finally:
-                    # Stop outgoing connection attempts and the simulation first.
+                    # Cancel all background tasks.
                     for task in network_tasks:
                         task.cancel()
 
-                    await asyncio.gather(*network_tasks, return_exceptions=True)
+                    await asyncio.gather(
+                        *network_tasks,
+                        return_exceptions=True
+                    )
 
+                    # Leave the room.
                     await self.leave_room(websocket)
+
+    async def send_to_peer(self, peer_id, message):
+
+        websocket = self.connections.get(peer_id)
+
+        if websocket is None:
+            self.log(f"Cannot send message: peer {peer_id} is not connected")
+            return
+
+        try:
+            await websocket.send(json.dumps(message))
+
+        except ConnectionClosed:
+            self.remove_peer(peer_id, websocket)
+
+    async def on_become_leader(self):
+
+        self.role = "leader"
+        self.leader_id = self.peer_id
+        self.leader = None
+
+        self.log("I am now the leader!")
+
+        self.game.add_player(self.peer_id)
 
 
 if __name__ == "__main__":

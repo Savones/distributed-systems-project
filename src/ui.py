@@ -13,6 +13,8 @@ from variables import (
     SNOWBALL_RADIUS,
     SNOWBALL_COLOR,
     HIT_FLASH_COLOR,
+    SCOREBOARD_WIDTH,
+    SCOREBOARD_HEIGHT,
 )
 
 
@@ -46,7 +48,6 @@ class GameUI():
                         await peer.submit_input({"type":"return_to_lobby"})
                         #submit inputtiin yhteyttä ja muuta gamea.py (miten state muuttuu)
 
-
             elif event.type == pygame.MOUSEMOTION:
                 x, y = event.pos
                 await self.motion(peer, x, y)
@@ -55,9 +56,9 @@ class GameUI():
                 if event.key == pygame.K_SPACE:
                     await peer.submit_input({"type": "shoot"})
 
-
     def draw(self, peer):
         own_player = peer.game.state["players"].get(str(peer.peer_id))
+        score_position = (SCREEN_WIDTH - SCOREBOARD_WIDTH + 10, 10)
 
         if own_player is not None and own_player["state"] == "dead":
             self.draw_game_over()
@@ -102,6 +103,18 @@ class GameUI():
 
             pygame.draw.polygon(self.screen, BEAK_COLOR, rotated_points)
 
+            score = self.text_font.render(
+                f"Player {peer_id}: {own_player['score']}", True, (
+                    0, 0, 0)
+            )
+            self.screen.blit(
+                score,
+                score.get_rect(
+                    topleft=(score_position[0], score_position[1])),
+            )
+
+            score_position = (score_position[0], score_position[1] + 30)
+
         for ball in peer.game.state["snowballs"]:
             position = (round(ball["x"]), round(ball["y"]))
 
@@ -145,13 +158,12 @@ class GameUI():
         rect = pygame.Rect(x, y, width, height)
         mouse_on_it = rect.collidepoint(pygame.mouse.get_pos())
 
-        pygame.draw.rect(self.screen, hover_color if mouse_on_it else color, rect, border_radius=8)
+        pygame.draw.rect(
+            self.screen, hover_color if mouse_on_it else color, rect, border_radius=8)
         text_style = self.text_font.render(text, True, (45, 25, 70))
         self.screen.blit(text_style, text_style.get_rect(center=rect.center))
 
         return mouse_on_it and self.clicked
-
-
 
     async def motion(self, peer, x, y):
 
