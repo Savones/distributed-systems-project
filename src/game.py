@@ -1,4 +1,5 @@
 import math
+import random
 
 from variables import SCREEN_WIDTH, SCREEN_HEIGHT, PLAYER_RADIUS, PLAYER_SPEED, BEAK_ROTATION_SPEED, BEAK_SIZE, SNOWBALL_RADIUS, SNOWBALL_SPEED, HIT_FLASH_DURATION
 
@@ -13,10 +14,10 @@ class Game:
 
     def add_player(self, peer_id):
         self.state["players"][str(peer_id)] = {
-            "x": 100,
-            "y": 100,
-            "target_x": 100,
-            "target_y": 100,
+            "x": random.randint(PLAYER_RADIUS, SCREEN_WIDTH - PLAYER_RADIUS),
+            "y": random.randint(PLAYER_RADIUS, SCREEN_HEIGHT - PLAYER_RADIUS),
+            "target_x": random.randint(PLAYER_RADIUS, SCREEN_WIDTH - PLAYER_RADIUS),
+            "target_y": random.randint(PLAYER_RADIUS, SCREEN_HEIGHT - PLAYER_RADIUS),
             "angle": 0.0,
             "hearts": 3,
             "score": 0,
