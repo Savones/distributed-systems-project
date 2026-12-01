@@ -70,6 +70,7 @@ class Peer:
         print("-" * 60, flush=True)
 
     async def submit_input(self, player_input):
+        print(self.role, "rooli peerissä", player_input)
         if self.role == "leader":
             await self.handle_player_input(self.peer_id, player_input)
 

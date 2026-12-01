@@ -35,6 +35,7 @@ class Game:
         ]
 
     def process_input(self, peer_id, player_input):
+        print("game.py", peer_id, player_input)
         if player_input.get("type") == "shoot":
             self.shoot(peer_id)
             return
@@ -42,7 +43,10 @@ class Game:
         player = self.state["players"][str(peer_id)]
 
         if player["state"] != "playing":
-            return
+            if player_input.get("type") == "return_to_lobby":
+                print("PÄÄSTIIN TÄNNE ASTI")
+                self.return_lobby(peer_id) #peer id jonka ste muuttuu? ONKO TUO != "playing" ongelma? meneekö edes tähän
+                return
 
         player["target_x"] = max(
             PLAYER_RADIUS,
@@ -52,6 +56,22 @@ class Game:
             PLAYER_RADIUS,
             min(player_input["y"], SCREEN_HEIGHT - PLAYER_RADIUS),
         )
+
+
+        
+    def return_lobby(self,peer_id): #PÄIVITTÄÄ YHDEN PELAAJAN KUOLIAAKSI
+        print("PEER ID JOKA KUOLI JA LÄHETTI VIESTIN", peer_id)
+        self.state["players"][str(peer_id)] = {
+            "x": 100,
+            "y": 100,
+            "target_x": 100,
+            "target_y": 100,
+            "angle": 0.0,
+            "hearts": 3,
+            "score": 0,
+            "state": "playing",
+            "hit_flash": 0.0,
+        }
 
     def can_move_to(self, peer_id, x, y):
         for other_id, other in self.state["players"].items():

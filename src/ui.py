@@ -37,11 +37,14 @@ class GameUI():
             if own_player is None:
                 continue
 
-            if own_player["state"] == "dead":
-                if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    self.return_button
-                    print("Return button is pressed")
-                    own_player["state"] == "playing"
+            if own_player["state"] != "playing":
+                
+                if event.type == pygame.MOUSEBUTTONDOWN:
+                    x,y = event.pos
+                    if 200<x<270+200 and 55<y<420+55:
+                        print("Return button is pressed")
+                        await peer.submit_input({"type":"return_to_lobby"})
+                        #submit inputtiin yhteyttä ja muuta gamea.py (miten state muuttuu)
 
 
             elif event.type == pygame.MOUSEMOTION:
@@ -134,9 +137,6 @@ class GameUI():
 
         #button for returning to the same game room
         self.return_button = self.draw_button("Return to lobby", 270, 420, 200, 55, (216, 204, 240), (194, 176, 232))
-        if self.return_button:
-
-            print("palaa aulaan")
 
         pygame.display.flip()
 
