@@ -12,7 +12,8 @@ from ui import GameUI
 from variables import GAME_TICK_RATE
 
 
-SERVER_URI = "ws://127.0.0.1:8000"
+# SERVER_URI = "ws://128.214.9.25:8000"
+SERVER_URI = "ws://128.214.11.91:8080"
 
 
 class Peer:
