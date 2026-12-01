@@ -24,6 +24,7 @@ class GameUI():
         self.title_font = pygame.font.Font(None, 80)
         self.text_font = pygame.font.Font(None, 32)
         self.running = True
+        self.clicked = False
 
     async def events(self, peer):
         for event in pygame.event.get():
@@ -33,16 +34,24 @@ class GameUI():
 
             own_player = peer.game.state["players"].get(str(peer.peer_id))
 
-            if own_player is None or own_player["state"] != "playing":
+            if own_player is None:
                 continue
 
-            if event.type == pygame.MOUSEMOTION:
+            if own_player["state"] == "dead":
+                if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    self.return_button
+                    print("Return button is pressed")
+                    own_player["state"] == "playing"
+
+
+            elif event.type == pygame.MOUSEMOTION:
                 x, y = event.pos
                 await self.motion(peer, x, y)
 
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_SPACE:
                     await peer.submit_input({"type": "shoot"})
+
 
     def draw(self, peer):
         own_player = peer.game.state["players"].get(str(peer.peer_id))
@@ -123,7 +132,26 @@ class GameUI():
             subtitle.get_rect(center=(center_x, center_y + 40)),
         )
 
+        #button for returning to the same game room
+        self.return_button = self.draw_button("Return to lobby", 270, 420, 200, 55, (216, 204, 240), (194, 176, 232))
+        if self.return_button:
+
+            print("palaa aulaan")
+
         pygame.display.flip()
+
+    def draw_button(self, text, x, y, width, height, color, hover_color):
+        """Draw a button on the screen."""
+        rect = pygame.Rect(x, y, width, height)
+        mouse_on_it = rect.collidepoint(pygame.mouse.get_pos())
+
+        pygame.draw.rect(self.screen, hover_color if mouse_on_it else color, rect, border_radius=8)
+        text_style = self.text_font.render(text, True, (45, 25, 70))
+        self.screen.blit(text_style, text_style.get_rect(center=rect.center))
+
+        return mouse_on_it and self.clicked
+
+
 
     async def motion(self, peer, x, y):
 
