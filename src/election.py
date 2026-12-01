@@ -1,19 +1,22 @@
-import asyncio
 
-from peer import peer_id, peers, leader
+import asyncio
 
 
 class BullyElection:
 
-    def __init__(self, send_message):
-        self.id = peer_id
-        self.players = set(peers)
-
+    def __init__(
+        self,
+        peer_id,
+        connections,
+        send_message,
+        become_leader
+    ):
+        self.peer_id = int(peer_id)
+        self.connections = connections
         self.send_message = send_message
+        self.become_leader_callback = become_leader
 
-        self.leader = leader
-        self.leader = None
-
+        self.leader_id = None
         self.election_running = False
         self.got_ok = False
 
@@ -25,49 +28,62 @@ class BullyElection:
         self.election_running = True
         self.got_ok = False
 
+        # Find connected peers with higher IDs.
         higher = [
-            p for p in self.players
-            if p > self.id
+            int(peer_id)
+            for peer_id in self.connections
+            if int(peer_id) > self.peer_id
         ]
 
         if not higher:
             await self.become_leader()
             return
 
-        # Send ELECTION to higher-ID players
-        await self.send_message({
-            "type": "ELECTION",
-            "sender": self.id,
-            "targets": higher
-        })
+        # Send ELECTION messages to higher-ID peers.
+        for peer_id in higher:
+            await self.send_message(
+                peer_id,
+                {
+                    "type": "ELECTION",
+                    "sender": self.peer_id
+                }
+            )
 
-        # Wait for OK responses
-        await asyncio.sleep(2)
-
-        if not self.got_ok:
+        # Wait for an OK response.
+        try:
+            await asyncio.wait_for(
+                self.wait_for_ok(),
+                timeout=2
+            )
+        except asyncio.TimeoutError:
             await self.become_leader()
+            return
 
-        else:
-            self.election_running = False
+        # A higher peer responded, so wait for its coordinator message.
+        self.election_running = False
+
+    async def wait_for_ok(self):
+        while not self.got_ok:
+            await asyncio.sleep(0.05)
 
     async def handle_message(self, msg):
 
-        msg_type = msg["type"]
-        sender = msg.get("sender")
+        msg_type = msg.get("type")
+        sender = int(msg.get("sender", -1))
 
         if msg_type == "ELECTION":
 
-            # Only respond if sender has lower ID
-            if sender < self.id:
+            if sender < self.peer_id:
 
-                await self.send_message({
-                    "type": "OK",
-                    "sender": self.id,
-                    "target": sender
-                })
+                await self.send_message(
+                    sender,
+                    {
+                        "type": "OK",
+                        "sender": self.peer_id
+                    }
+                )
 
-                # Start our own election
-                await self.start_election()
+                asyncio.create_task(self.start_election())
 
         elif msg_type == "OK":
 
@@ -75,17 +91,26 @@ class BullyElection:
 
         elif msg_type == "COORDINATOR":
 
-            self.leader = sender
-            self.election_running = False
+            if sender > self.peer_id:
+                self.leader_id = sender
+                self.election_running = False
 
     async def become_leader(self):
 
-        self.leader = self.id
+        self.leader_id = self.peer_id
         self.election_running = False
 
-        await self.send_message({
-            "type": "COORDINATOR",
-            "sender": self.id
-        })
+        # Update the Peer object.
+        await self.become_leader_callback()
 
-        print(f"Player {self.id} is the new leader!")
+        # Announce the new leader to all connected peers.
+        for peer_id in list(self.connections):
+            await self.send_message(
+                int(peer_id),
+                {
+                    "type": "COORDINATOR",
+                    "sender": self.peer_id
+                }
+            )
+
+        print(f"Player {self.peer_id} is the new leader!")
