@@ -139,7 +139,15 @@ class Game:
                         player["hit_flash"] = HIT_FLASH_DURATION
                         player["hearts"] = 0
                         player["state"] = "dead"
+                        player["score"] = 0
+                        shooter = self.state["players"].get(ball["owner_id"])
+                        if shooter is not None:
+                            shooter["score"] += 1
                         removed = True
+                        print(
+                            f"Player {player_id} was hit by player {ball['owner_id']}!")
+                        print(
+                            f"Player {ball['owner_id']} score: {shooter['score']}")
                         break
 
                 if removed:
