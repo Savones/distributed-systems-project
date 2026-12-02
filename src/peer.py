@@ -342,14 +342,20 @@ class Peer:
             self.remove_peer(peer_id, websocket)
 
     async def on_become_leader(self):
-
         self.role = "leader"
         self.leader_id = self.peer_id
         self.leader = None
 
-        self.log("I am now the leader!")
+        connected_ids = {
+            str(peer_id) for peer_id in self.connections
+        }
+        connected_ids.add(str(self.peer_id))
 
-        self.game.add_player(self.peer_id)
+        for player_id in list(self.game.state["players"]):
+            if player_id not in connected_ids:
+                self.game.remove_player(player_id)
+
+        self.log("I am now the leader!")
 
 
 if __name__ == "__main__":

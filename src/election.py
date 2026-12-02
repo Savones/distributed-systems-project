@@ -44,7 +44,7 @@ class BullyElection:
             await self.send_message(
                 peer_id,
                 {
-                    "type": "ELECTION",
+                    "action": "ELECTION",
                     "sender": self.peer_id
                 }
             )
@@ -68,7 +68,7 @@ class BullyElection:
 
     async def handle_message(self, msg):
 
-        msg_type = msg.get("type")
+        msg_type = msg.get("action")
         sender = int(msg.get("sender", -1))
 
         if msg_type == "ELECTION":
@@ -78,7 +78,7 @@ class BullyElection:
                 await self.send_message(
                     sender,
                     {
-                        "type": "OK",
+                        "action": "OK",
                         "sender": self.peer_id
                     }
                 )
@@ -108,7 +108,7 @@ class BullyElection:
             await self.send_message(
                 int(peer_id),
                 {
-                    "type": "COORDINATOR",
+                    "action": "COORDINATOR",
                     "sender": self.peer_id
                 }
             )
