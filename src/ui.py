@@ -103,17 +103,20 @@ class GameUI():
 
             pygame.draw.polygon(self.screen, BEAK_COLOR, rotated_points)
 
-            score = self.text_font.render(
-                f"Player {peer_id}: {player['score']}", True, (
-                    0, 0, 0)
-            )
-            self.screen.blit(
-                score,
-                score.get_rect(
-                    topleft=(score_position[0], score_position[1])),
+            ranked_players = sorted(
+                peer.game.state["players"].items(),
+                key=lambda item: (-item[1]["score"], int(item[0])),
             )
 
-            score_position = (score_position[0], score_position[1] + 30)
+            for rank, (peer_id, player) in enumerate(ranked_players, start=1):
+                score = self.text_font.render(
+                    f"{rank}. Player {peer_id}: {player['score']}",
+                    True,
+                    (0, 0, 0),
+                )
+
+                self.screen.blit(score, score_position)
+                score_position = (score_position[0], score_position[1] + 30)
 
         for ball in peer.game.state["snowballs"]:
             position = (round(ball["x"]), round(ball["y"]))
