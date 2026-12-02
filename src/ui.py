@@ -43,10 +43,10 @@ class GameUI():
 
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     x, y = event.pos
-                    if 200 < x < 270+200 and 55 < y < 420+55:
-                        print("Return button is pressed")
+                    if 270 < x < 270 + 200 and 420 < y < 420 + 55:
                         await peer.submit_input({"type": "return_to_lobby"})
                         # submit inputtiin yhteyttä ja muuta gamea.py (miten state muuttuu)
+                continue
 
             elif event.type == pygame.MOUSEMOTION:
                 x, y = event.pos
@@ -150,7 +150,7 @@ class GameUI():
 
         # button for returning to the same game room
         self.return_button = self.draw_button(
-            "Return to lobby", 270, 420, 200, 55, (216, 204, 240), (194, 176, 232))
+            "Play Again", 270, 420, 200, 55, (216, 204, 240), (194, 176, 232))
 
         pygame.display.flip()
 

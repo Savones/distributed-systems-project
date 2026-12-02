@@ -13,17 +13,37 @@ class Game:
         }
 
     def add_player(self, peer_id):
-        self.state["players"][str(peer_id)] = {
-            "x": random.randint(PLAYER_RADIUS, SCREEN_WIDTH - PLAYER_RADIUS),
-            "y": random.randint(PLAYER_RADIUS, SCREEN_HEIGHT - PLAYER_RADIUS),
-            "target_x": random.randint(PLAYER_RADIUS, SCREEN_WIDTH - PLAYER_RADIUS),
-            "target_y": random.randint(PLAYER_RADIUS, SCREEN_HEIGHT - PLAYER_RADIUS),
-            "angle": 0.0,
-            "hearts": 3,
-            "score": 0,
-            "state": "playing",
-            "hit_flash": 0.0,
-        }
+        spacing = PLAYER_RADIUS * 2
+
+        positions = [
+            (x, y)
+            for x in range(
+                PLAYER_RADIUS, SCREEN_WIDTH - PLAYER_RADIUS + 1, spacing
+            )
+            for y in range(
+                PLAYER_RADIUS, SCREEN_HEIGHT - PLAYER_RADIUS + 1, spacing
+            )
+        ]
+        random.shuffle(positions)
+
+        for x, y in positions:
+            if not self.can_move_to(peer_id, x, y):
+                continue
+
+            self.state["players"][str(peer_id)] = {
+                "x": x,
+                "y": y,
+                "target_x": x,
+                "target_y": y,
+                "angle": 0.0,
+                "hearts": 3,
+                "score": 0,
+                "state": "playing",
+                "hit_flash": 0.0,
+            }
+            return True
+
+        return False
 
     def remove_player(self, peer_id):
         player_id = str(peer_id)
@@ -36,7 +56,6 @@ class Game:
         ]
 
     def process_input(self, peer_id, player_input):
-        print("game.py", peer_id, player_input)
         if player_input.get("type") == "shoot":
             self.shoot(peer_id)
             return
@@ -45,8 +64,7 @@ class Game:
 
         if player["state"] != "playing":
             if player_input.get("type") == "return_to_lobby":
-                print("PÄÄSTIIN TÄNNE ASTI")
-                self.return_lobby(peer_id) #peer id jonka ste muuttuu? ONKO TUO != "playing" ongelma? meneekö edes tähän
+                self.return_lobby(peer_id)
                 return
 
         player["target_x"] = max(
@@ -58,10 +76,7 @@ class Game:
             min(player_input["y"], SCREEN_HEIGHT - PLAYER_RADIUS),
         )
 
-
-        
-    def return_lobby(self,peer_id): #PÄIVITTÄÄ YHDEN PELAAJAN KUOLIAAKSI
-        print("PEER ID JOKA KUOLI JA LÄHETTI VIESTIN", peer_id)
+    def return_lobby(self, peer_id):
         self.state["players"][str(peer_id)] = {
             "x": 100,
             "y": 100,
