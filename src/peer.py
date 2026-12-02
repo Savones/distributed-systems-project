@@ -278,7 +278,8 @@ class Peer:
                     peer_id=self.peer_id,
                     connections=self.connections,
                     send_message=self.send_to_peer,
-                    become_leader=self.on_become_leader
+                    become_leader=self.on_become_leader,
+                    leader_selected=self.on_leader_selected,
                 )
 
                 self.election.leader_id = self.leader_id
@@ -315,6 +316,7 @@ class Peer:
                     await self.ui.run(self)
 
                 finally:
+                    await self.election.stop()
                     # Cancel all background tasks.
                     for task in network_tasks:
                         task.cancel()
@@ -356,6 +358,13 @@ class Peer:
                 self.game.remove_player(player_id)
 
         self.log("I am now the leader!")
+
+    async def on_leader_selected(self, leader_id):
+        self.role = "follower"
+        self.leader_id = leader_id
+        self.leader = self.connections[leader_id]
+
+        self.log(f"Following new leader {leader_id}")
 
 
 if __name__ == "__main__":
