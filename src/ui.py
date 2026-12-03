@@ -20,13 +20,20 @@ from variables import (
 
 class GameUI():
 
-    def __init__(self):
+    def __init__(self, peers):
         pygame.init()
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         self.title_font = pygame.font.Font(None, 80)
         self.text_font = pygame.font.Font(None, 32)
         self.running = True
         self.clicked = False
+
+        self.peers = peers
+        self.padding = 15
+        self.line_height = 35
+        self.background_width = SCOREBOARD_WIDTH
+        self.backround_height = (
+            len(self.peers)*self.line_height + self.padding*2)
 
     async def events(self, peer):
         for event in pygame.event.get():
@@ -58,7 +65,6 @@ class GameUI():
 
     def draw(self, peer):
         own_player = peer.game.state["players"].get(str(peer.peer_id))
-        score_position = (SCREEN_WIDTH - SCOREBOARD_WIDTH + 10, 10)
 
         if own_player is not None and own_player["state"] == "dead":
             self.draw_game_over()
@@ -66,6 +72,7 @@ class GameUI():
 
         self.screen.fill(ICE_COLOR)
 
+        # Draw players
         for peer_id, player in peer.game.state["players"].items():
             if player["state"] != "playing":
                 continue
@@ -103,30 +110,58 @@ class GameUI():
 
             pygame.draw.polygon(self.screen, BEAK_COLOR, rotated_points)
 
+        # Draw snowballs
+        for ball in peer.game.state["snowballs"]:
+            position = (round(ball["x"]), round(ball["y"]))
+
+            pygame.draw.circle(
+                self.screen, SNOWBALL_COLOR, position, SNOWBALL_RADIUS
+            )
+            pygame.draw.circle(
+                self.screen, (0, 0, 0), position, SNOWBALL_RADIUS, width=1
+            )
+
+        # Sort players by score (highest score first)
         ranked_players = sorted(
             peer.game.state["players"].items(),
             key=lambda item: (-item[1]["score"], int(item[0])),
         )
 
+        # Calculate scoreboard background size
+        background_height = (
+            len(ranked_players) * self.line_height + self.padding * 2
+        )
+
+        background_rect = pygame.Rect(
+            SCREEN_WIDTH - self.background_width - 10,
+            10,
+            self.background_width,
+            background_height,
+        )
+
+        pygame.draw.rect(
+            self.screen,
+            (230, 210, 245),
+            background_rect,
+            border_radius=12,
+        )
+
+        # Draw scores and ranks
         for rank, (peer_id, player) in enumerate(ranked_players, start=1):
+
             score = self.text_font.render(
                 f"{rank}. Player {peer_id}: {player['score']}",
                 True,
-                (0, 0, 0),
+                (45, 20, 70),
+            )
+
+            score_position = (
+                background_rect.x + self.padding,
+                background_rect.y + self.padding
+                + (rank - 1) * self.line_height,
             )
 
             self.screen.blit(score, score_position)
-            score_position = (score_position[0], score_position[1] + 30)
-
-        for ball in peer.game.state["snowballs"]:
-            position = (round(ball["x"]), round(ball["y"]))
-
-            pygame.draw.circle(
-                self.screen, (SNOWBALL_COLOR), position, SNOWBALL_RADIUS
-            )
-            pygame.draw.circle(
-                self.screen, (0, 0, 0), position, SNOWBALL_RADIUS, width=1
-            )
 
         pygame.display.flip()
 
