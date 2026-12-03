@@ -26,12 +26,12 @@ class Peer:
         self.leader = None  # WebSocket connection to the leader
         self.election = None
 
-        self.ui = GameUI()
         self.game = Game()
 
         self.peers = []
         self.status = "connecting"
         self.connections = {}
+        self.ui = GameUI(self.peers)
 
     def log(self, message):
         print(
