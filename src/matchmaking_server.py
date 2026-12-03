@@ -26,6 +26,7 @@ class MatchmakingServer:
                     self.peer_connections[peer_id] = websocket
 
                     await websocket.send(json.dumps(response))
+                    print(f"Peer {peer_id} connected to room {self.room_id}.")
 
                 elif data["action"] == "leave":
                     break
@@ -70,7 +71,7 @@ class MatchmakingServer:
             if not self.rooms[room_id]:
                 del self.rooms[room_id]
 
-        print(f"Removed peer {peer_id}")
+        print(f"Removed peer {peer_id}.")
 
     async def run(self):
         async with serve(
