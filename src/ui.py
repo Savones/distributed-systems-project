@@ -134,18 +134,21 @@ class GameUI():
         )
 
         background_rect = pygame.Rect(
-            SCREEN_WIDTH - self.background_width - 10,
-            10,
-            self.background_width,
-            background_height,
+            SCREEN_WIDTH - self.background_width -
+            10, 10, self.background_width, background_height,
         )
 
+        scoreboard_surface = pygame.Surface(
+            (background_rect.width, background_rect.height), pygame.SRCALPHA)
+
         pygame.draw.rect(
-            self.screen,
-            (230, 210, 245),
-            background_rect,
+            scoreboard_surface,
+            (230, 210, 245, 160),
+            scoreboard_surface.get_rect(),
             border_radius=12,
         )
+
+        self.screen.blit(scoreboard_surface, background_rect.topleft)
 
         # Draw scores and ranks
         for rank, (peer_id, player) in enumerate(ranked_players, start=1):
@@ -163,6 +166,8 @@ class GameUI():
             )
 
             self.screen.blit(score, score_position)
+        # self.screen.blit(score,
+        #   background_rect.topleft, score_position)
 
         pygame.display.flip()
 
