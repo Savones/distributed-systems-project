@@ -67,6 +67,8 @@ class GameUI():
     def draw(self, peer):
         own_player = peer.game.state["players"].get(str(peer.peer_id))
 
+
+
         if own_player is not None and own_player["state"] == "dead":
             self.draw_game_over()
             return
@@ -89,6 +91,30 @@ class GameUI():
                 (int(player["x"]), int(player["y"])),
                 PLAYER_RADIUS,
             )
+
+            for i in range(3):
+
+                if player["state"] == "playing":
+                    if player["hearts"] == 2:
+                        if i == 2:
+                            heart_color = (0, 0, 0)
+                        else:
+                            heart_color = (255, 0, 0)  
+                    elif player["hearts"] == 1:
+                        if i == 2 or i == 1:
+                              heart_color = (0, 0, 0)
+                        else:
+                            heart_color = (255, 0, 0)
+                    else:
+                        heart_color = (255, 0, 0)
+
+                self.draw_heart(
+                    self.screen,
+                    int(player["x"]) - 17 + i * 13,
+                    int(player["y"]) - PLAYER_RADIUS - 16,
+                    heart_color,
+                    pixel_size=2
+                )
 
             angle = math.radians(player["angle"])
 
@@ -172,18 +198,21 @@ class GameUI():
         )
 
         background_rect = pygame.Rect(
-            SCREEN_WIDTH - self.background_width - 10,
-            10,
-            self.background_width,
-            background_height,
+            SCREEN_WIDTH - self.background_width -
+            10, 10, self.background_width, background_height,
         )
 
+        scoreboard_surface = pygame.Surface(
+            (background_rect.width, background_rect.height), pygame.SRCALPHA)
+
         pygame.draw.rect(
-            self.screen,
-            (230, 210, 245),
-            background_rect,
+            scoreboard_surface,
+            (230, 210, 245, 160),
+            scoreboard_surface.get_rect(),
             border_radius=12,
         )
+
+        self.screen.blit(scoreboard_surface, background_rect.topleft)
 
         # Draw scores and ranks
         for rank, (peer_id, player) in enumerate(ranked_players, start=1):
@@ -201,6 +230,8 @@ class GameUI():
             )
 
             self.screen.blit(score, score_position)
+        # self.screen.blit(score,
+        #   background_rect.topleft, score_position)
 
         pygame.display.flip()
 
@@ -242,6 +273,33 @@ class GameUI():
         self.screen.blit(text_style, text_style.get_rect(center=rect.center))
 
         return mouse_on_it and self.clicked
+    
+    def draw_heart(self, surface, x,y,color, pixel_size=5):
+        """Draws a heart on the screen"""
+        HEART_PATTERN = [
+            "011001100",
+            "111111110",
+            "111111110",
+            "011111100",
+            "001111000",
+            "000110000",
+        ]
+
+        for row, line in enumerate(HEART_PATTERN):
+            for col, pixel in enumerate(line):
+
+                if pixel == "1":
+                    pygame.draw.rect(
+                        surface,
+                        color,
+                        (
+                            x + col * pixel_size,
+                            y + row * pixel_size,
+                            pixel_size,
+                            pixel_size
+                        )
+                    )
+
 
     async def motion(self, peer, x, y):
 
