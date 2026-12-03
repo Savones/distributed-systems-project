@@ -22,6 +22,7 @@ class GameUI():
 
     def __init__(self):
         pygame.init()
+        pygame.display.set_caption('The Arctic War')
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         self.title_font = pygame.font.Font(None, 80)
         self.text_font = pygame.font.Font(None, 32)
@@ -84,6 +85,30 @@ class GameUI():
                 PLAYER_RADIUS,
             )
 
+            for i in range(3):
+
+                if player["state"] == "playing":
+                    if player["hearts"] == 2:
+                        if i == 2:
+                            heart_color = (0, 0, 0)
+                        else:
+                            heart_color = (255, 0, 0)  
+                    elif player["hearts"] == 1:
+                        if i == 2 or i == 1:
+                              heart_color = (0, 0, 0)
+                        else:
+                            heart_color = (255, 0, 0)
+                    else:
+                        heart_color = (255, 0, 0)
+
+                self.draw_heart(
+                    self.screen,
+                    int(player["x"]) - 17 + i * 13,
+                    int(player["y"]) - PLAYER_RADIUS - 16,
+                    heart_color,
+                    pixel_size=2
+                )
+
             angle = math.radians(player["angle"])
 
             cos_angle = math.cos(angle)
@@ -105,20 +130,6 @@ class GameUI():
 
             pygame.draw.polygon(self.screen, BEAK_COLOR, rotated_points)
 
-        for i in range(3):
-
-            if player["state"] == "playing":
-                heart_color = (255, 0, 0)  
-            else:
-                heart_color = (0, 0, 0)    
-
-            self.draw_heart(
-                self.screen,
-                int(player["x"]) - 17 + i * 13,
-                int(player["y"]) - PLAYER_RADIUS - 16,
-                heart_color,
-                pixel_size=2
-            )
 
         ranked_players = sorted(
             peer.game.state["players"].items(),

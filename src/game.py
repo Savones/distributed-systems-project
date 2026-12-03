@@ -172,22 +172,18 @@ class Game:
 
                     if distance_squared <= hit_distance ** 2:
                         #uutta heart koodia
-                        if player["hearts"] == 3:                      
+                        if player["hearts"] != 1:                      
                             player["hit_flash"] = HIT_FLASH_DURATION
-                            player["hearts"] = 2
-                            player["state"] = "playing"
+                            player["hearts"] -= 1
+                            player["score"] += 1
                             shooter = self.state["players"].get(ball["owner_id"])
-                        elif player["hearts"] == 2:
-                            player["hit_flash"] = HIT_FLASH_DURATION
-                            player["hearts"] = 1
-                            player["state"] = "playing"
-                            shooter = self.state["players"].get(ball["owner_id"])
+                            print(player["hearts"], "SYDÄMET")
                         else:
-                            player["hit_flash"] = HIT_FLASH_DURATION
                             player["hearts"] = 0
                             player["state"] = "dead"
                             player["score"] = 0
                             shooter = self.state["players"].get(ball["owner_id"])
+                            print(player["hearts"], "KUOLEEE")
                         if shooter is not None:
                             shooter["score"] += 1
                         removed = True
