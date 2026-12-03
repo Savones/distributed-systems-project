@@ -22,6 +22,7 @@ class GameUI():
 
     def __init__(self, peers):
         pygame.init()
+        pygame.display.set_caption('The Arctic War')
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         self.title_font = pygame.font.Font(None, 80)
         self.text_font = pygame.font.Font(None, 32)

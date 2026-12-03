@@ -94,6 +94,11 @@ class Peer:
                     self.log(f"Received hello from peer {sender_id}")
 
                     if self.role == "leader":
+                        await websocket.send(json.dumps({
+                            "action": "leader_info",
+                            "leader_id": self.peer_id,
+                        }))
+
                         self.game.add_player(sender_id)
                         self.log(f"Added player {sender_id} to the game")
 
@@ -112,6 +117,13 @@ class Peer:
                             > self.game.state["sequence_number"]
                         ):
                             self.game.state = incoming_state
+
+                elif data["action"] == "leader_info":
+                    leader_id = int(data["leader_id"])
+
+                    if self.connections.get(leader_id) is websocket:
+                        self.election.leader_id = leader_id
+                        await self.on_leader_selected(leader_id)
 
                 elif data["action"] in (
                     "ELECTION",
