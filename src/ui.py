@@ -60,6 +60,8 @@ class GameUI():
         own_player = peer.game.state["players"].get(str(peer.peer_id))
         score_position = (SCREEN_WIDTH - SCOREBOARD_WIDTH + 10, 10)
 
+
+
         if own_player is not None and own_player["state"] == "dead":
             self.draw_game_over()
             return
@@ -102,6 +104,21 @@ class GameUI():
             ]
 
             pygame.draw.polygon(self.screen, BEAK_COLOR, rotated_points)
+
+        for i in range(3):
+
+            if player["state"] == "playing":
+                heart_color = (255, 0, 0)  
+            else:
+                heart_color = (0, 0, 0)    
+
+            self.draw_heart(
+                self.screen,
+                int(player["x"]) - 17 + i * 13,
+                int(player["y"]) - PLAYER_RADIUS - 16,
+                heart_color,
+                pixel_size=2
+            )
 
         ranked_players = sorted(
             peer.game.state["players"].items(),
@@ -168,6 +185,33 @@ class GameUI():
         self.screen.blit(text_style, text_style.get_rect(center=rect.center))
 
         return mouse_on_it and self.clicked
+    
+    def draw_heart(self, surface, x,y,color, pixel_size=5):
+        """Draws a heart on the screen"""
+        HEART_PATTERN = [
+            "011001100",
+            "111111110",
+            "111111110",
+            "011111100",
+            "001111000",
+            "000110000",
+        ]
+
+        for row, line in enumerate(HEART_PATTERN):
+            for col, pixel in enumerate(line):
+
+                if pixel == "1":
+                    pygame.draw.rect(
+                        surface,
+                        color,
+                        (
+                            x + col * pixel_size,
+                            y + row * pixel_size,
+                            pixel_size,
+                            pixel_size
+                        )
+                    )
+
 
     async def motion(self, peer, x, y):
 

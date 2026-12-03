@@ -171,11 +171,23 @@ class Game:
                     hit_distance = PLAYER_RADIUS + SNOWBALL_RADIUS
 
                     if distance_squared <= hit_distance ** 2:
-                        player["hit_flash"] = HIT_FLASH_DURATION
-                        player["hearts"] = 0
-                        player["state"] = "dead"
-                        player["score"] = 0
-                        shooter = self.state["players"].get(ball["owner_id"])
+                        #uutta heart koodia
+                        if player["hearts"] == 3:                      
+                            player["hit_flash"] = HIT_FLASH_DURATION
+                            player["hearts"] = 2
+                            player["state"] = "playing"
+                            shooter = self.state["players"].get(ball["owner_id"])
+                        elif player["hearts"] == 2:
+                            player["hit_flash"] = HIT_FLASH_DURATION
+                            player["hearts"] = 1
+                            player["state"] = "playing"
+                            shooter = self.state["players"].get(ball["owner_id"])
+                        else:
+                            player["hit_flash"] = HIT_FLASH_DURATION
+                            player["hearts"] = 0
+                            player["state"] = "dead"
+                            player["score"] = 0
+                            shooter = self.state["players"].get(ball["owner_id"])
                         if shooter is not None:
                             shooter["score"] += 1
                         removed = True
