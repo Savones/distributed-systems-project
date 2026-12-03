@@ -81,5 +81,5 @@ class MatchmakingServer:
 
 
 if __name__ == "__main__":
-    server = MatchmakingServer("127.0.0.1", 8000)
+    server = MatchmakingServer("0.0.0.0", 8000)
     asyncio.run(server.run())

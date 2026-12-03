@@ -13,13 +13,12 @@ from election import BullyElection
 from variables import GAME_TICK_RATE
 
 
-SERVER_URI = "ws://127.0.0.1:8000"
-
-
 class Peer:
-    def __init__(self, host, port):
+    def __init__(self, host, port, server_uri):
         self.host = host
         self.port = port
+        self.server_uri = server_uri
+
         self.peer_id = None
         self.room_id = None
         self.role = None
@@ -248,7 +247,7 @@ class Peer:
                 flush=True,
             )
 
-            async with connect(SERVER_URI) as websocket:
+            async with connect(self.server_uri) as websocket:
                 await websocket.send(json.dumps({
                     "action": "connect",
                     "host": self.host,
@@ -371,7 +370,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--server", default="ws://127.0.0.1:8000")
     args = parser.parse_args()
 
-    peer = Peer(args.host, args.port)
+    peer = Peer(args.host, args.port, args.server)
     asyncio.run(peer.run())
