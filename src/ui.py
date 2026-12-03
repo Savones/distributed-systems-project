@@ -111,6 +111,44 @@ class GameUI():
 
             pygame.draw.polygon(self.screen, BEAK_COLOR, rotated_points)
 
+            # Draw the eyes
+            eye_width = round(PLAYER_RADIUS * 0.9)
+            eye_height = round(PLAYER_RADIUS * 0.8)
+            pupil_radius = max(1, round(PLAYER_RADIUS * 0.16))
+
+            size = PLAYER_RADIUS * 4
+            eyes = pygame.Surface((size, size), pygame.SRCALPHA)
+            center = size // 2
+
+            for side in (-1, 1):
+                eye_rect = pygame.Rect(0, 0, eye_width, eye_height)
+                eye_rect.center = (
+                    center + round(PLAYER_RADIUS * 0.55),
+                    center + side * (eye_height // 2),
+                )
+
+                pygame.draw.ellipse(eyes, (255, 255, 255), eye_rect)
+
+                pygame.draw.circle(
+                    eyes,
+                    (0, 0, 0),
+                    (
+                        eye_rect.centerx + eye_width // 4,
+                        eye_rect.centery,
+                    ),
+                    pupil_radius,
+                )
+
+            # Negative angle matches the beak's clockwise rotation.
+            rotated_eyes = pygame.transform.rotate(eyes, -player["angle"])
+
+            self.screen.blit(
+                rotated_eyes,
+                rotated_eyes.get_rect(
+                    center=(round(player["x"]), round(player["y"]))
+                ),
+            )
+
         # Draw snowballs
         for ball in peer.game.state["snowballs"]:
             position = (round(ball["x"]), round(ball["y"]))
