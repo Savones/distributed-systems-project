@@ -94,10 +94,11 @@ class Peer:
                     self.log(f"Received hello from peer {sender_id}")
 
                     if self.role == "leader":
-                        await websocket.send(json.dumps({
-                            "action": "leader_info",
-                            "leader_id": self.peer_id,
-                        }))
+
+                        # await websocket.send(json.dumps({
+                        #     "action": "leader_info",
+                        #     "leader_id": self.peer_id,
+                        # }))
 
                         self.game.add_player(sender_id)
                         self.log(f"Added player {sender_id} to the game")
