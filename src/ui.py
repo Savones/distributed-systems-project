@@ -67,8 +67,6 @@ class GameUI():
     def draw(self, peer):
         own_player = peer.game.state["players"].get(str(peer.peer_id))
 
-
-
         if own_player is not None and own_player["state"] == "dead":
             self.draw_game_over()
             return
@@ -99,10 +97,10 @@ class GameUI():
                         if i == 2:
                             heart_color = (0, 0, 0)
                         else:
-                            heart_color = (255, 0, 0)  
+                            heart_color = (255, 0, 0)
                     elif player["hearts"] == 1:
                         if i == 2 or i == 1:
-                              heart_color = (0, 0, 0)
+                            heart_color = (0, 0, 0)
                         else:
                             heart_color = (255, 0, 0)
                     else:
@@ -183,7 +181,7 @@ class GameUI():
                 self.screen, SNOWBALL_COLOR, position, SNOWBALL_RADIUS
             )
             pygame.draw.circle(
-                self.screen, (0, 0, 0), position, SNOWBALL_RADIUS, width=1
+                self.screen, (0, 0, 0), position, SNOWBALL_RADIUS, width=2
             )
 
         # Sort players by score (highest score first)
@@ -209,7 +207,7 @@ class GameUI():
             scoreboard_surface,
             (230, 210, 245, 160),
             scoreboard_surface.get_rect(),
-            border_radius=12,
+            border_radius=16,
         )
 
         self.screen.blit(scoreboard_surface, background_rect.topleft)
@@ -273,8 +271,8 @@ class GameUI():
         self.screen.blit(text_style, text_style.get_rect(center=rect.center))
 
         return mouse_on_it and self.clicked
-    
-    def draw_heart(self, surface, x,y,color, pixel_size=5):
+
+    def draw_heart(self, surface, x, y, color, pixel_size=5):
         """Draws a heart on the screen"""
         HEART_PATTERN = [
             "011001100",
@@ -299,7 +297,6 @@ class GameUI():
                             pixel_size
                         )
                     )
-
 
     async def motion(self, peer, x, y):
 
