@@ -78,7 +78,8 @@ class GameUI():
             if player["state"] != "playing":
                 continue
 
-            color = PLAYER_COLORS[(int(peer_id) - 1) % len(PLAYER_COLORS)]
+            colors = list(PLAYER_COLORS.values())
+            color = colors[(int(peer_id) - 1) % len(colors)]
 
             if player["hit_flash"] > 0:
                 color = HIT_FLASH_COLOR
@@ -215,8 +216,11 @@ class GameUI():
         # Draw scores and ranks
         for rank, (peer_id, player) in enumerate(ranked_players, start=1):
 
+            player_name = list(PLAYER_COLORS.keys())[(
+                int(peer_id) - 1) % len(PLAYER_COLORS)]
+
             score = self.text_font.render(
-                f"{rank}. Player {peer_id}: {player['score']}",
+                f"{rank}. {player_name}: {player['score']}",
                 True,
                 (45, 20, 70),
             )

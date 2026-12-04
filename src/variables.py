@@ -7,14 +7,15 @@ PLAYER_RADIUS = 25
 SNOWBALL_RADIUS = 11
 BEAK_SIZE = 20
 
-PLAYER_COLORS = [
-    (0, 100, 255),
-    (255, 100, 100),
-    (100, 255, 100),
-    (244, 3, 252),
-    (82, 247, 142),
-    (250, 130, 168)
-]
+PLAYER_COLORS = {
+    "Blue": (0, 100, 255),
+    "Red": (255, 100, 100),
+    "Green": (100, 255, 100),
+    "Purple": (244, 3, 252),
+    "Light Green": (82, 247, 142),
+    "Pink": (250, 130, 168)
+}
+
 ICE_COLOR = (204, 255, 255)
 SNOWBALL_COLOR = (255, 255, 255)
 BEAK_COLOR = (255, 204, 0)
