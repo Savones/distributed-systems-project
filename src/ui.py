@@ -256,7 +256,7 @@ class GameUI():
 
         # button for returning to the same game room
         self.return_button = self.draw_button(
-            "Play Again", 270, 420, 200, 55, (216, 204, 240), (194, 176, 232))
+            "Play Again", 290, 600, 200, 55, (216, 204, 240), (194, 176, 232))
 
         pygame.display.flip()
 
