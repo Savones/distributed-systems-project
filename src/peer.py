@@ -5,6 +5,7 @@ import json
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
+from datetime import datetime
 
 from game import Game
 from ui import GameUI
@@ -33,9 +34,42 @@ class Peer:
         self.connections = {}
         self.ui = GameUI(self.peers)
 
-    def log(self, message):
+        self.last_state_log = None
+
+    def log_state_summary(self, source):
+        now = asyncio.get_running_loop().time()
+
+        if (
+            self.last_state_log is not None
+            and now - self.last_state_log < 5
+        ):
+            return
+
+        self.last_state_log = now
+        state = self.game.state
+
+        players = ", ".join(
+            f"P{player_id}: {player['hearts']} HP, "
+            f"{player['score']} points, {player['state']}"
+            for player_id, player in state["players"].items()
+        )
+
+        self.log(
+            f"{source} | snapshot #{state['sequence_number']} | "
+            f"{len(state['players'])} players | "
+            f"{len(state['snowballs'])} snowballs",
+            "STATE",
+        )
+        self.log(players or "No players", "PLAYERS")
+
+    def log(self, message, category="INFO"):
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        role = self.role or "connecting"
+        peer_id = self.peer_id if self.peer_id is not None else "?"
+
         print(
-            f"[Peer {self.peer_id} | {self.role}] {message}",
+            f"{timestamp} | Peer {peer_id} | {role.upper():<10} "
+            f"| {category:<10} | {message}",
             flush=True,
         )
 
@@ -118,6 +152,8 @@ class Peer:
                             > self.game.state["sequence_number"]
                         ):
                             self.game.state = incoming_state
+                            self.log_state_summary(
+                                f"Received update from leader {self.leader_id}")
 
                 elif data["action"] == "leader_info":
                     leader_id = int(data["leader_id"])
@@ -126,10 +162,11 @@ class Peer:
                         self.election.leader_id = leader_id
                         await self.on_leader_selected(leader_id)
 
-                elif data["action"] in (
-                    "ELECTION",
-                    "OK",
-                        "COORDINATOR"):
+                elif data["action"] in ("ELECTION", "OK", "COORDINATOR"):
+                    self.log(
+                        f"RECEIVED {data['action']} from peer {data['sender']}",
+                        "ELECTION",
+                    )
 
                     await self.election.handle_message(data)
 
@@ -210,9 +247,12 @@ class Peer:
 
         if websocket is self.leader:
             self.leader = None
-            self.log("Leader disconnected; leader election is not implemented yet")
 
-        self.log(f"Removed peer {peer_id}")
+        self.log(
+            f"Connection to leader {peer_id} closed. Starting election. "
+            f"Remaining connections: {sorted(self.connections)}",
+            "FAILURE",
+        )
 
     async def leave_room(self, server_websocket):
         self.status = "disconnected"
@@ -252,6 +292,9 @@ class Peer:
                 self.game.update(dt)
                 self.game.state["sequence_number"] += 1
                 await self.broadcast_game_state()
+                self.log_state_summary(
+                    f"Computed state; connected peers: {sorted(self.connections)}"
+                )
 
     async def run(self):
         async with serve(self.receive_messages, self.host, self.port):
@@ -351,6 +394,11 @@ class Peer:
 
         try:
             await websocket.send(json.dumps(message))
+            if message.get("action") in ("ELECTION", "OK", "COORDINATOR"):
+                self.log(
+                    f"SENT {message['action']} to peer {peer_id}",
+                    "ELECTION",
+                )
 
         except ConnectionClosed:
             self.remove_peer(peer_id, websocket)
@@ -369,14 +417,32 @@ class Peer:
             if player_id not in connected_ids:
                 self.game.remove_player(player_id)
 
-        self.log("I am now the leader!")
+        self.last_state_log = None
+
+        self.log(
+            f"I am now leader. Continuing from local snapshot "
+            f"#{self.game.state['sequence_number']}; "
+            f"players retained: {list(self.game.state['players'])}",
+            "LEADER",
+        )
 
     async def on_leader_selected(self, leader_id):
+        already_following = (
+            self.role == "follower"
+            and self.leader_id == leader_id
+        )
+
         self.role = "follower"
         self.leader_id = leader_id
         self.leader = self.connections[leader_id]
 
-        self.log(f"Following new leader {leader_id}")
+        if not already_following:
+            self.last_state_log = None
+            self.log(
+                f"Following leader {leader_id}. "
+                "Inputs go to this peer; its snapshots update my local state.",
+                "LEADER",
+            )
 
 
 if __name__ == "__main__":
