@@ -175,7 +175,6 @@ class Game:
                         if player["hearts"] != 1:
                             player["hit_flash"] = HIT_FLASH_DURATION
                             player["hearts"] -= 1
-                            player["score"] += 1
                             shooter = self.state["players"].get(
                                 ball["owner_id"])
                         else:
