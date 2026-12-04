@@ -51,7 +51,7 @@ class GameUI():
 
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     x, y = event.pos
-                    if 270 < x < 270 + 200 and 420 < y < 420 + 55:
+                    if 290 < x < 290 + 200 and 600 < y < 600 + 55:
                         await peer.submit_input({"type": "return_to_lobby"})
                         # submit inputtiin yhteyttä ja muuta gamea.py (miten state muuttuu)
                 continue
