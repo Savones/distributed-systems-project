@@ -14,11 +14,12 @@ from variables import (
     SNOWBALL_COLOR,
     HIT_FLASH_COLOR,
     SCOREBOARD_WIDTH,
-    SCOREBOARD_HEIGHT,
+    HEART_COLOR,
+    LOST_HEART_COLOR
 )
 
 
-class GameUI():
+class GameUI:
 
     def __init__(self, peers):
         pygame.init()
@@ -92,20 +93,19 @@ class GameUI():
             )
 
             for i in range(3):
-
                 if player["state"] == "playing":
                     if player["hearts"] == 2:
                         if i == 2:
-                            heart_color = (0, 0, 0)
+                            heart_color = LOST_HEART_COLOR
                         else:
-                            heart_color = (255, 0, 0)
+                            heart_color = HEART_COLOR
                     elif player["hearts"] == 1:
                         if i == 2 or i == 1:
-                            heart_color = (0, 0, 0)
+                            heart_color = LOST_HEART_COLOR
                         else:
-                            heart_color = (255, 0, 0)
+                            heart_color = HEART_COLOR
                     else:
-                        heart_color = (255, 0, 0)
+                        heart_color = HEART_COLOR
 
                 self.draw_heart(
                     self.screen,
@@ -303,7 +303,6 @@ class GameUI():
                     )
 
     async def motion(self, peer, x, y):
-
         await peer.submit_input({"x": x, "y": y, "type": "move"})
 
     async def run(self, peer):
