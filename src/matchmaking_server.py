@@ -10,7 +10,8 @@ class MatchmakingServer:
         self.port = port
         self.rooms = {}
         self.peer_connections = {}
-        self.room_id = 1
+        self.room_capacity = 10
+        self.next_room_id = 1
         self.next_peer_id = 1
 
     async def handle_connection(self, websocket):
@@ -20,13 +21,15 @@ class MatchmakingServer:
             async for message in websocket:
                 data = json.loads(message)
 
-                if data["action"] == "connect":
+                if data["action"] == "connect" and peer_id is None:
                     response = self.join_room(data["host"], data["port"])
                     peer_id = response["peer_id"]
                     self.peer_connections[peer_id] = websocket
 
                     await websocket.send(json.dumps(response))
-                    print(f"Peer {peer_id} connected to room {self.room_id}.")
+                    print(
+                        f"Peer {peer_id} connected to room {response['room_id']}."
+                    )
 
                 elif data["action"] == "leave":
                     break
@@ -37,12 +40,21 @@ class MatchmakingServer:
                 self.peer_connections.pop(peer_id, None)
 
     def join_room(self, host, port):
-        if self.room_id not in self.rooms:
-            self.rooms[self.room_id] = []
+        room_id = None
 
-        room = self.rooms[self.room_id]
+        for existing_id, peers in self.rooms.items():
+            if len(peers) < self.room_capacity:
+                room_id = existing_id
+                break
+
+        if room_id is None:
+            room_id = self.next_room_id
+            self.next_room_id += 1
+            self.rooms[room_id] = []
+
+        room = self.rooms[room_id]
         existing_peers = room.copy()
-        role = "leader" if len(room) == 0 else "follower"
+        role = "leader" if not room else "follower"
 
         peer = {
             "role": role,
@@ -55,7 +67,7 @@ class MatchmakingServer:
         self.next_peer_id += 1
 
         return {
-            "room_id": self.room_id,
+            "room_id": room_id,
             "role": role,
             "peer_id": peer["peer_id"],
             "peers": existing_peers,
