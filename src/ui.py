@@ -20,6 +20,8 @@ from variables import (
 
 
 class GameUI:
+    """Render the game's user interface and react to player inputs
+    """
 
     def __init__(self, peers):
         pygame.init()
@@ -38,6 +40,8 @@ class GameUI:
             len(self.peers)*self.line_height + self.padding*2)
 
     async def events(self, peer):
+        # Handle user input events
+
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
@@ -54,18 +58,19 @@ class GameUI:
                     x, y = event.pos
                     if 290 < x < 290 + 200 and 600 < y < 600 + 55:
                         await peer.submit_input({"type": "return_to_lobby"})
-                        # submit inputtiin yhteyttä ja muuta gamea.py (miten state muuttuu)
                 continue
 
             elif event.type == pygame.MOUSEMOTION:
                 x, y = event.pos
-                await self.motion(peer, x, y)
+                await peer.submit_input({"x": x, "y": y, "type": "move"})
 
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_SPACE:
                     await peer.submit_input({"type": "shoot"})
 
-    def draw(self, peer):
+    def draw_game(self, peer):
+        # Draw the ongoing game for player
+
         own_player = peer.game.state["players"].get(str(peer.peer_id))
 
         if own_player is not None and own_player["state"] == "dead":
@@ -92,89 +97,106 @@ class GameUI:
                 PLAYER_RADIUS,
             )
 
-            for i in range(3):
-                if player["state"] == "playing":
-                    if player["hearts"] == 2:
-                        if i == 2:
-                            heart_color = LOST_HEART_COLOR
-                        else:
-                            heart_color = HEART_COLOR
-                    elif player["hearts"] == 1:
-                        if i == 2 or i == 1:
-                            heart_color = LOST_HEART_COLOR
-                        else:
-                            heart_color = HEART_COLOR
+            self.draw_player_hearts(player)
+            self.draw_beak(player)
+            self.draw_eyes(player)
+
+        self.draw_snowballs(peer)
+        self.draw_scoreboard(peer)
+
+        pygame.display.flip()
+
+    def draw_player_hearts(self, player):
+        # Draw player's hearts
+
+        for i in range(3):
+            if player["state"] == "playing":
+                if player["hearts"] == 2:
+                    if i == 2:
+                        heart_color = LOST_HEART_COLOR
                     else:
                         heart_color = HEART_COLOR
+                elif player["hearts"] == 1:
+                    if i == 2 or i == 1:
+                        heart_color = LOST_HEART_COLOR
+                    else:
+                        heart_color = HEART_COLOR
+                else:
+                    heart_color = HEART_COLOR
 
-                self.draw_heart(
-                    self.screen,
-                    int(player["x"]) - 17 + i * 13,
-                    int(player["y"]) - PLAYER_RADIUS - 16,
-                    heart_color,
-                    pixel_size=2
-                )
-
-            angle = math.radians(player["angle"])
-
-            cos_angle = math.cos(angle)
-            sin_angle = math.sin(angle)
-
-            points = [
-                (PLAYER_RADIUS, -BEAK_SIZE / 2),
-                (PLAYER_RADIUS + BEAK_SIZE, 0),
-                (PLAYER_RADIUS, BEAK_SIZE / 2),
-            ]
-
-            rotated_points = [
-                (
-                    player["x"] + x * cos_angle - y * sin_angle,
-                    player["y"] + x * sin_angle + y * cos_angle,
-                )
-                for x, y in points
-            ]
-
-            pygame.draw.polygon(self.screen, BEAK_COLOR, rotated_points)
-
-            # Draw the eyes
-            eye_width = round(PLAYER_RADIUS * 0.9)
-            eye_height = round(PLAYER_RADIUS * 0.8)
-            pupil_radius = max(1, round(PLAYER_RADIUS * 0.16))
-
-            size = PLAYER_RADIUS * 4
-            eyes = pygame.Surface((size, size), pygame.SRCALPHA)
-            center = size // 2
-
-            for side in (-1, 1):
-                eye_rect = pygame.Rect(0, 0, eye_width, eye_height)
-                eye_rect.center = (
-                    center + round(PLAYER_RADIUS * 0.55),
-                    center + side * (eye_height // 2),
-                )
-
-                pygame.draw.ellipse(eyes, (255, 255, 255), eye_rect)
-
-                pygame.draw.circle(
-                    eyes,
-                    (0, 0, 0),
-                    (
-                        eye_rect.centerx + eye_width // 4,
-                        eye_rect.centery,
-                    ),
-                    pupil_radius,
-                )
-
-            # Negative angle matches the beak's clockwise rotation.
-            rotated_eyes = pygame.transform.rotate(eyes, -player["angle"])
-
-            self.screen.blit(
-                rotated_eyes,
-                rotated_eyes.get_rect(
-                    center=(round(player["x"]), round(player["y"]))
-                ),
+            self.draw_heart(
+                self.screen,
+                int(player["x"]) - 17 + i * 13,
+                int(player["y"]) - PLAYER_RADIUS - 16,
+                heart_color,
+                pixel_size=2
             )
 
+    def draw_beak(self, player):
+        # Draw the player's rotaing beak
+
+        angle = math.radians(player["angle"])
+        cos_angle = math.cos(angle)
+        sin_angle = math.sin(angle)
+
+        points = [
+            (PLAYER_RADIUS, -BEAK_SIZE / 2),
+            (PLAYER_RADIUS + BEAK_SIZE, 0),
+            (PLAYER_RADIUS, BEAK_SIZE / 2),
+        ]
+
+        rotated_points = [
+            (
+                player["x"] + x * cos_angle - y * sin_angle,
+                player["y"] + x * sin_angle + y * cos_angle,
+            )
+            for x, y in points
+        ]
+
+        pygame.draw.polygon(self.screen, BEAK_COLOR, rotated_points)
+
+    def draw_eyes(self, player):
+        # Draw the player's eyes which rotate with the beak
+
+        eye_width = round(PLAYER_RADIUS * 0.9)
+        eye_height = round(PLAYER_RADIUS * 0.8)
+        pupil_radius = max(1, round(PLAYER_RADIUS * 0.16))
+
+        size = PLAYER_RADIUS * 4
+        eyes = pygame.Surface((size, size), pygame.SRCALPHA)
+        center = size // 2
+
+        for side in (-1, 1):
+            eye_rect = pygame.Rect(0, 0, eye_width, eye_height)
+            eye_rect.center = (
+                center + round(PLAYER_RADIUS * 0.55),
+                center + side * (eye_height // 2),
+            )
+
+            pygame.draw.ellipse(eyes, (255, 255, 255), eye_rect)
+
+            pygame.draw.circle(
+                eyes,
+                (0, 0, 0),
+                (
+                    eye_rect.centerx + eye_width // 4,
+                    eye_rect.centery,
+                ),
+                pupil_radius,
+            )
+
+        rotated_eyes = pygame.transform.rotate(eyes, -player["angle"])
+
+        self.screen.blit(
+            rotated_eyes,
+            rotated_eyes.get_rect(
+                center=(round(player["x"]), round(player["y"]))
+            ),
+        )
+
+    def draw_snowballs(self, peer):
         # Draw snowballs
+
         for ball in peer.game.state["snowballs"]:
             position = (round(ball["x"]), round(ball["y"]))
 
@@ -185,6 +207,7 @@ class GameUI:
                 self.screen, (0, 0, 0), position, SNOWBALL_RADIUS, width=2
             )
 
+    def draw_scoreboard(self, peer):
         # Sort players by score (highest score first)
         ranked_players = sorted(
             peer.game.state["players"].items(),
@@ -232,12 +255,10 @@ class GameUI:
             )
 
             self.screen.blit(score, score_position)
-        # self.screen.blit(score,
-        #   background_rect.topleft, score_position)
-
-        pygame.display.flip()
 
     def draw_game_over(self):
+        # Draw the game over screen for dead player
+
         self.screen.fill(ICE_COLOR)
 
         title = self.title_font.render(
@@ -258,14 +279,15 @@ class GameUI:
             subtitle.get_rect(center=(center_x, center_y + 40)),
         )
 
-        # button for returning to the same game room
-        self.return_button = self.draw_button(
+        # Draw button for playing again
+        self.draw_button(
             "Play Again", 290, 600, 200, 55, (216, 204, 240), (194, 176, 232))
 
         pygame.display.flip()
 
     def draw_button(self, text, x, y, width, height, color, hover_color):
-        """Draw a button on the screen."""
+        # Draw a button on the screen
+
         rect = pygame.Rect(x, y, width, height)
         mouse_on_it = rect.collidepoint(pygame.mouse.get_pos())
 
@@ -274,10 +296,9 @@ class GameUI:
         text_style = self.text_font.render(text, True, (45, 25, 70))
         self.screen.blit(text_style, text_style.get_rect(center=rect.center))
 
-        return mouse_on_it and self.clicked
-
     def draw_heart(self, surface, x, y, color, pixel_size=5):
-        """Draws a heart on the screen"""
+        # Draw a heart shape on the screen
+
         HEART_PATTERN = [
             "011001100",
             "111111110",
@@ -302,17 +323,16 @@ class GameUI:
                         )
                     )
 
-    async def motion(self, peer, x, y):
-        await peer.submit_input({"x": x, "y": y, "type": "move"})
-
     async def run(self, peer):
+        # Run the game loop for the peer
+
         while self.running:
             await self.events(peer)
 
             if not self.running:
                 break
 
-            self.draw(peer)
+            self.draw_game(peer)
             await asyncio.sleep(1 / 60)
 
         pygame.quit()
