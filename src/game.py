@@ -25,8 +25,9 @@ class Game:
         }
 
     def add_player(self, peer_id):
-        spacing = PLAYER_RADIUS * 2
+        # Add a new player to the game state and randomize their position on the screen
 
+        spacing = PLAYER_RADIUS * 2
         positions = [
             (x, y)
             for x in range(
@@ -54,54 +55,46 @@ class Game:
                 "hit_flash": 0.0,
             }
             return True
-
         return False
 
     def remove_player(self, peer_id):
+        # Remove a player and player's snowballs from the game state
+
         player_id = str(peer_id)
-
         self.state["players"].pop(player_id, None)
-
         self.state["snowballs"] = [
             ball for ball in self.state["snowballs"]
             if ball["owner_id"] != player_id
         ]
 
     def process_input(self, peer_id, player_input):
-        if player_input.get("type") == "shoot":
-            self.shoot(peer_id)
-            return
+        # Process player input depending on the input type and player's current state (playing or dead)
 
         player = self.state["players"][str(peer_id)]
 
         if player["state"] != "playing":
             if player_input.get("type") == "return_to_lobby":
-                self.return_lobby(peer_id)
+                self.add_player(peer_id)
                 return
 
-        player["target_x"] = max(
-            PLAYER_RADIUS,
-            min(player_input["x"], SCREEN_WIDTH - PLAYER_RADIUS),
-        )
-        player["target_y"] = max(
-            PLAYER_RADIUS,
-            min(player_input["y"], SCREEN_HEIGHT - PLAYER_RADIUS),
-        )
+        if player["state"] == "playing":
+            if player_input.get("type") == "shoot":
+                self.shoot(peer_id)
+                return
 
-    def return_lobby(self, peer_id):
-        self.state["players"][str(peer_id)] = {
-            "x": 100,
-            "y": 100,
-            "target_x": 100,
-            "target_y": 100,
-            "angle": 0.0,
-            "hearts": 3,
-            "score": 0,
-            "state": "playing",
-            "hit_flash": 0.0,
-        }
+            elif player_input.get("type") == "move":
+                player["target_x"] = max(
+                    PLAYER_RADIUS,
+                    min(player_input["x"], SCREEN_WIDTH - PLAYER_RADIUS),
+                )
+                player["target_y"] = max(
+                    PLAYER_RADIUS,
+                    min(player_input["y"], SCREEN_HEIGHT - PLAYER_RADIUS),
+                )
 
     def can_move_to(self, peer_id, x, y):
+        # Check if a player can move to a specific position
+
         for other_id, other in self.state["players"].items():
             if other_id == str(peer_id) or other["state"] != "playing":
                 continue
@@ -117,6 +110,8 @@ class Game:
         return True
 
     def shoot(self, peer_id):
+        # Process player shooting a snowball, player have one snowball at a time on screen.
+
         player_id = str(peer_id)
         player = self.state["players"][player_id]
 
@@ -144,6 +139,8 @@ class Game:
         })
 
     def update_snowballs(self, dt):
+        # Update snoball positions and check if snoball hit player or window border
+
         remaining = []
 
         for ball in self.state["snowballs"]:
@@ -183,7 +180,6 @@ class Game:
                     hit_distance = PLAYER_RADIUS + SNOWBALL_RADIUS
 
                     if distance_squared <= hit_distance ** 2:
-                        # uutta heart koodia
                         if player["hearts"] != 1:
                             player["hit_flash"] = HIT_FLASH_DURATION
                             player["hearts"] -= 1
@@ -213,6 +209,8 @@ class Game:
         self.state["snowballs"] = remaining
 
     def update(self, dt):
+        # Update the game state for each player and snowball
+
         for player in self.state["players"].values():
             player["hit_flash"] = max(0.0, player["hit_flash"] - dt)
 
