@@ -1,8 +1,9 @@
-
 import asyncio
 
 
 class BullyElection:
+    """Manage leader elections using the Bully algorithm
+    """
 
     def __init__(
         self,

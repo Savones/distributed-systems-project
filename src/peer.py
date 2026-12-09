@@ -11,10 +11,17 @@ from game import Game
 from ui import GameUI
 from election import BullyElection
 
-from variables import GAME_TICK_RATE, HEARTBEAT_INTERVAL, HEARTBEAT_TIMEOUT
+from variables import (
+    GAME_TICK_RATE,
+    HEARTBEAT_INTERVAL,
+    HEARTBEAT_TIMEOUT
+)
 
 
 class Peer:
+    """Manage peer connections and communtications
+    """
+
     def __init__(self, host, port, server_uri):
         self.host = host
         self.port = port
@@ -24,7 +31,7 @@ class Peer:
         self.room_id = None
         self.role = None
 
-        self.leader = None  # WebSocket connection to the leader
+        self.leader = None
         self.election = None
 
         self.game = Game()

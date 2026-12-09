@@ -1,10 +1,22 @@
 import math
 import random
 
-from variables import SCREEN_WIDTH, SCREEN_HEIGHT, PLAYER_RADIUS, PLAYER_SPEED, BEAK_ROTATION_SPEED, BEAK_SIZE, SNOWBALL_RADIUS, SNOWBALL_SPEED, HIT_FLASH_DURATION
+from variables import (
+    SCREEN_WIDTH,
+    SCREEN_HEIGHT,
+    PLAYER_RADIUS,
+    PLAYER_SPEED,
+    BEAK_ROTATION_SPEED,
+    BEAK_SIZE, SNOWBALL_RADIUS,
+    SNOWBALL_SPEED,
+    HIT_FLASH_DURATION
+)
 
 
 class Game:
+    """Perform leader's computations and maintain room game state for peers
+    """
+
     def __init__(self):
         self.state = {
             "sequence_number": 0,

@@ -5,6 +5,9 @@ from websockets.asyncio.server import serve
 
 
 class MatchmakingServer:
+    """Assign joining peers to rooms and provide same room's peer information to joiner
+    """
+
     def __init__(self, host, port):
         self.host = host
         self.port = port
