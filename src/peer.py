@@ -11,7 +11,7 @@ from game import Game
 from ui import GameUI
 from election import BullyElection
 
-from variables import GAME_TICK_RATE
+from variables import GAME_TICK_RATE, HEARTBEAT_INTERVAL, HEARTBEAT_TIMEOUT
 
 
 class Peer:
@@ -35,6 +35,7 @@ class Peer:
         self.ui = GameUI(self.peers)
 
         self.last_state_log = None
+        self.last_heartbeat = {}
 
     def log_state_summary(self, source):
         now = asyncio.get_running_loop().time()
@@ -125,6 +126,10 @@ class Peer:
                 if data["action"] == "hello":
                     sender_id = data["peer_id"]
                     self.connections[sender_id] = websocket
+
+                    self.last_heartbeat[sender_id] = (
+                        asyncio.get_running_loop().time()
+                    )
                     self.log(f"Received hello from peer {sender_id}")
 
                     if self.role == "leader":
@@ -170,6 +175,19 @@ class Peer:
 
                     await self.election.handle_message(data)
 
+                elif data["action"] == "heartbeat":
+                    if (
+                        sender_id is not None
+                        and self.connections.get(sender_id) is websocket
+                    ):
+                        self.last_heartbeat[sender_id] = (
+                            asyncio.get_running_loop().time()
+                        )
+                        self.log(
+                            f"Received heartbeat from peer {sender_id}",
+                            "HEARTBEAT",
+                        )
+
                 elif data["action"] == "leave":
                     break
 
@@ -205,6 +223,11 @@ class Peer:
 
         async with connect(address) as websocket:
             self.connections[peer["peer_id"]] = websocket
+
+            self.last_heartbeat[peer["peer_id"]] = (
+                asyncio.get_running_loop().time()
+            )
+
             self.log(
                 f"Connected to peer {peer['peer_id']} at {address}"
             )
@@ -227,6 +250,8 @@ class Peer:
             return
 
         self.connections.pop(peer_id, None)
+        self.last_heartbeat.pop(peer_id, None)
+
         self.peers = [
             peer for peer in self.peers
             if peer["peer_id"] != peer_id
@@ -274,6 +299,42 @@ class Peer:
 
         self.connections.clear()
         self.log("Left the room")
+
+    async def heartbeat_loop(self):
+        loop = asyncio.get_running_loop()
+        message = json.dumps({"action": "heartbeat"})
+
+        while True:
+            await asyncio.sleep(HEARTBEAT_INTERVAL)
+
+            for peer_id, websocket in list(self.connections.items()):
+                if self.connections.get(peer_id) is not websocket:
+                    continue
+
+                last_seen = self.last_heartbeat.get(peer_id, loop.time())
+                elapsed = loop.time() - last_seen
+
+                if elapsed > HEARTBEAT_TIMEOUT:
+                    self.log(
+                        f"No heartbeat from peer {peer_id} for "
+                        f"{elapsed:.1f}s. Closing connection."
+                    )
+
+                    self.remove_peer(peer_id, websocket)
+                    await websocket.close()
+                    continue
+
+                try:
+                    await asyncio.wait_for(
+                        websocket.send(message),
+                        timeout=HEARTBEAT_INTERVAL,
+                    )
+
+                except (ConnectionClosed, asyncio.TimeoutError):
+                    self.log(f"Heartbeat send failed for peer {peer_id}")
+
+                    self.remove_peer(peer_id, websocket)
+                    await websocket.close()
 
     async def game_loop(self):
         loop = asyncio.get_running_loop()
@@ -364,6 +425,10 @@ class Peer:
                 # Only the current leader should update the game.
                 network_tasks.append(
                     asyncio.create_task(self.game_loop())
+                )
+
+                network_tasks.append(
+                    asyncio.create_task(self.heartbeat_loop())
                 )
 
                 try:
