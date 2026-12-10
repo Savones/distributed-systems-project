@@ -5,7 +5,6 @@ import json
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
-from datetime import datetime
 
 from game import Game
 from ui import GameUI
@@ -54,6 +53,68 @@ class Peer:
                 "input": player_input,
             }))
 
+    async def handle_hello_message(self, sender_id, websocket):
+        self.connections[sender_id] = websocket
+
+        self.last_heartbeat[sender_id] = (
+            asyncio.get_running_loop().time()
+        )
+
+        self.logger.log(
+            self.role, f"Received hello from peer {sender_id}")
+
+        if self.role == "leader":
+
+            await websocket.send(json.dumps({
+                "action": "leader_info",
+                "leader_id": self.peer_id,
+            }))
+
+            self.game.add_player(sender_id)
+            self.logger.log(
+                self.role, f"Added player {sender_id} to the game")
+
+    async def handle_input_message(self, sender_id, player_input):
+        if self.role == "leader" and sender_id is not None:
+            await self.handle_player_input(
+                sender_id, player_input
+            )
+
+    async def handle_election_message(self, message):
+        self.logger.log(
+            self.role,
+            f"RECEIVED {message['action']} from peer {message['sender']}",
+            "ELECTION",
+        )
+
+        await self.election.handle_message(message)
+
+    async def handle_update_message(self, websocket, incoming_state):
+        if self.role == "follower" and websocket is self.leader:
+
+            if (
+                incoming_state["sequence_number"]
+                > self.game.state["sequence_number"]
+            ):
+                self.game.state = incoming_state
+                self.logger.log_state_summary(
+                    f"Received update from leader {self.leader_id}", self.role, self.game.state
+                )
+
+    async def handle_heartbeat_message(self, sender_id, websocket):
+        if (
+            sender_id is not None
+            and self.connections.get(sender_id) is websocket
+        ):
+            self.last_heartbeat[sender_id] = (
+                asyncio.get_running_loop().time()
+            )
+            self.logger.log(
+                self.role,
+                f"Received heartbeat from peer {sender_id}",
+                "HEARTBEAT",
+            )
+
     async def receive_messages(self, websocket, peer_id=None):
         sender_id = peer_id
 
@@ -62,45 +123,14 @@ class Peer:
                 data = json.loads(message)
 
                 if data["action"] == "hello":
-                    sender_id = data["peer_id"]
-                    self.connections[sender_id] = websocket
-
-                    self.last_heartbeat[sender_id] = (
-                        asyncio.get_running_loop().time()
-                    )
-
-                    self.logger.log(
-                        self.role, f"Received hello from peer {sender_id}")
-
-                    if self.role == "leader":
-
-                        await websocket.send(json.dumps({
-                            "action": "leader_info",
-                            "leader_id": self.peer_id,
-                        }))
-
-                        self.game.add_player(sender_id)
-                        self.logger.log(
-                            self.role, f"Added player {sender_id} to the game")
+                    sender_id = int(data["peer_id"])
+                    await self.handle_hello_message(sender_id, websocket)
 
                 elif data["action"] == "input":
-                    if self.role == "leader" and sender_id is not None:
-                        await self.handle_player_input(
-                            sender_id, data["input"]
-                        )
+                    await self.handle_input_message(sender_id, data["input"])
 
                 elif data["action"] == "update":
-                    if self.role == "follower" and websocket is self.leader:
-                        incoming_state = data["game_state"]
-
-                        if (
-                            incoming_state["sequence_number"]
-                            > self.game.state["sequence_number"]
-                        ):
-                            self.game.state = incoming_state
-                            self.logger.log_state_summary(
-                                f"Received update from leader {self.leader_id}", self.role, self.game.state
-                            )
+                    await self.handle_update_message(websocket, data["game_state"])
 
                 elif data["action"] == "leader_info":
                     leader_id = int(data["leader_id"])
@@ -110,27 +140,10 @@ class Peer:
                         await self.on_leader_selected(leader_id)
 
                 elif data["action"] in ("ELECTION", "OK", "COORDINATOR"):
-                    self.logger.log(
-                        self.role,
-                        f"RECEIVED {data['action']} from peer {data['sender']}",
-                        "ELECTION",
-                    )
-
-                    await self.election.handle_message(data)
+                    await self.handle_election_message(data)
 
                 elif data["action"] == "heartbeat":
-                    if (
-                        sender_id is not None
-                        and self.connections.get(sender_id) is websocket
-                    ):
-                        self.last_heartbeat[sender_id] = (
-                            asyncio.get_running_loop().time()
-                        )
-                        self.logger.log(
-                            self.role,
-                            f"Received heartbeat from peer {sender_id}",
-                            "HEARTBEAT",
-                        )
+                    await self.handle_heartbeat_message(sender_id, websocket)
 
                 elif data["action"] == "leave":
                     break
