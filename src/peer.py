@@ -44,6 +44,8 @@ class Peer:
         self.last_heartbeat = {}
 
     async def submit_input(self, player_input):
+        # Send leader player input to the leader
+
         if self.role == "leader":
             await self.handle_player_input(self.peer_id, player_input)
 
@@ -54,6 +56,8 @@ class Peer:
             }))
 
     async def handle_hello_message(self, sender_id, websocket):
+        # Handle received hello messages
+
         self.connections[sender_id] = websocket
 
         self.last_heartbeat[sender_id] = (
@@ -75,12 +79,16 @@ class Peer:
                 self.role, f"Added player {sender_id} to the game")
 
     async def handle_input_message(self, sender_id, player_input):
+        # Handle received player input messages
+
         if self.role == "leader" and sender_id is not None:
             await self.handle_player_input(
                 sender_id, player_input
             )
 
     async def handle_election_message(self, message):
+        # Handle received election messages (ELECTION, OK, COORDINATOR)
+
         self.logger.log(
             self.role,
             f"RECEIVED {message['action']} from peer {message['sender']}",
@@ -90,6 +98,8 @@ class Peer:
         await self.election.handle_message(message)
 
     async def handle_update_message(self, websocket, incoming_state):
+        # Handle received game state update messages from the leader
+
         if self.role == "follower" and websocket is self.leader:
 
             if (
@@ -102,6 +112,8 @@ class Peer:
                 )
 
     async def handle_heartbeat_message(self, sender_id, websocket):
+        # Handle received heartbeat messages from peers
+
         if (
             sender_id is not None
             and self.connections.get(sender_id) is websocket
@@ -116,6 +128,8 @@ class Peer:
             )
 
     async def receive_messages(self, websocket, peer_id=None):
+        # Receive and handle messages
+
         sender_id = peer_id
 
         try:
@@ -158,12 +172,15 @@ class Peer:
             await websocket.close()
 
     async def handle_player_input(self, peer_id, player_input):
+        # Handle player input depending on the sender's role
+
         if self.role != "leader":
             return
-
         self.game.process_input(peer_id, player_input)
 
     async def broadcast_game_state(self):
+        # Broadcast the current game state to all connected peers
+
         message = json.dumps({
             "action": "update",
             "game_state": self.game.state,
@@ -176,6 +193,8 @@ class Peer:
                 self.remove_peer(peer_id, websocket)
 
     async def connect_to_peer(self, peer):
+        # Connect to a peer and send hello message to establish the connection
+
         address = f"ws://{peer['host']}:{peer['port']}"
 
         async with connect(address) as websocket:
@@ -204,6 +223,8 @@ class Peer:
             await self.receive_messages(websocket, peer["peer_id"])
 
     def remove_peer(self, peer_id, websocket):
+        # Remove a peer from the connections and update the game state if necessary
+
         if self.connections.get(peer_id) is not websocket:
             return
 
@@ -239,6 +260,8 @@ class Peer:
         )
 
     async def leave_room(self, server_websocket):
+        # Leave the room and notify the server and connected peers
+
         self.status = "disconnected"
         message = json.dumps({"action": "leave"})
 
@@ -260,6 +283,8 @@ class Peer:
         self.logger.log(self.role, "Left the room")
 
     async def heartbeat_loop(self):
+        # Send heartbeat messages to all connected peers and check for missed heartbeats
+
         loop = asyncio.get_running_loop()
         message = json.dumps({"action": "heartbeat"})
 
@@ -297,6 +322,8 @@ class Peer:
                     await websocket.close()
 
     async def game_loop(self):
+        # Run the game loop
+
         loop = asyncio.get_running_loop()
         previous_time = loop.time()
 
@@ -308,7 +335,6 @@ class Peer:
             dt = min(current_time - previous_time, 0.1)
             previous_time = current_time
 
-            # Only the current leader updates the game.
             if self.role == "leader":
                 self.game.update(dt)
                 self.game.state["sequence_number"] += 1
@@ -320,6 +346,8 @@ class Peer:
                 )
 
     async def run(self):
+        # Start the peer, connect to the server, and handle messages
+
         async with serve(self.receive_messages, self.host, self.port):
             print(
                 f"Listening at ws://{self.host}:{self.port}",
@@ -348,7 +376,6 @@ class Peer:
                     f"at {self.host}:{self.port}"
                 )
 
-                # Set the initial leader ID.
                 self.leader_id = (
                     self.peer_id if self.role == "leader" else None
                 )
@@ -364,21 +391,19 @@ class Peer:
 
                 self.election.leader_id = self.leader_id
 
-                # Add this peer to the game if it starts as leader.
                 if self.role == "leader":
                     self.game.add_player(self.peer_id)
                     self.logger.log(
                         self.role, f"Added player {self.peer_id} to the game")
                     self.logger.print_game_state(self.role, self.game.state)
 
-                # Start networking.
                 network_tasks = [
                     asyncio.create_task(
                         self.receive_messages(websocket)
                     )
                 ]
 
-                # Connect to the other peers.
+                # Connect to the other peers
                 for peer in self.peers:
                     network_tasks.append(
                         asyncio.create_task(
@@ -387,22 +412,18 @@ class Peer:
                     )
 
                 # Start the game loop on every peer.
-                # Only the current leader should update the game.
                 network_tasks.append(
                     asyncio.create_task(self.game_loop())
                 )
-
                 network_tasks.append(
                     asyncio.create_task(self.heartbeat_loop())
                 )
 
                 try:
-                    # Run the Pygame interface.
                     await self.ui.run(self)
 
                 finally:
                     await self.election.stop()
-                    # Cancel all background tasks.
                     for task in network_tasks:
                         task.cancel()
 
@@ -410,11 +431,10 @@ class Peer:
                         *network_tasks,
                         return_exceptions=True
                     )
-
-                    # Leave the room.
                     await self.leave_room(websocket)
 
     async def send_to_peer(self, peer_id, message):
+        # Send a message to a specific peer
 
         websocket = self.connections.get(peer_id)
 
@@ -436,6 +456,8 @@ class Peer:
             self.remove_peer(peer_id, websocket)
 
     async def on_become_leader(self):
+        # Handle becoming the leader
+
         self.role = "leader"
         self.leader_id = self.peer_id
         self.leader = None
@@ -460,6 +482,8 @@ class Peer:
         )
 
     async def on_leader_selected(self, leader_id):
+        # Handle when a new leader is selected
+
         already_following = (
             self.role == "follower"
             and self.leader_id == leader_id
